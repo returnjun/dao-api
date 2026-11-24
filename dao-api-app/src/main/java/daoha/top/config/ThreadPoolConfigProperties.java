@@ -2,6 +2,9 @@ package daoha.top.config;
 
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+/**
+ * @author daohaha
+ */
 
 @Data
 @ConfigurationProperties(prefix = "thread.pool.executor.config", ignoreInvalidFields = true)

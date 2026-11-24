@@ -1,0 +1,8 @@
+#NOTE: This is a Maven Resolver internal implementation file, its format can be changed without prior notice.
+#Tue Nov 24 15:05:10 CST 2026
+https\://packages.aliyun.com/69f4049af167bac7fd258315/maven/2659764-release-fzrinp/.error=Could not transfer artifact org.springframework.boot\:spring-boot-starter-parent\:pom\:3.4.3 from/to 2659764-release-FzRINp (https\://packages.aliyun.com/69f4049af167bac7fd258315/maven/2659764-release-fzrinp)\: \u4E0D\u77E5\u9053\u8FD9\u6837\u7684\u4E3B\u673A\u3002 (packages.aliyun.com)
+https\://maven.aliyun.com/nexus/content/groups/public/.error=Could not transfer artifact org.springframework.boot\:spring-boot-starter-parent\:pom\:3.4.3 from/to nexus-aliyun (https\://maven.aliyun.com/nexus/content/groups/public/)\: maven.aliyun.com
+@default-alimaven-http\://maven.aliyun.com/repository/public/.lastUpdated=1795503910606
+78cfdb9d8bdcd7665cfff269869c55f79eae9301@default-2659764-release-FzRINp-https\://packages.aliyun.com/69f4049af167bac7fd258315/maven/2659764-release-fzrinp/.lastUpdated=1795503910646
+@default-nexus-aliyun-https\://maven.aliyun.com/nexus/content/groups/public/.lastUpdated=1795503910656
+http\://maven.aliyun.com/repository/public/.error=Could not transfer artifact org.springframework.boot\:spring-boot-starter-parent\:pom\:3.4.3 from/to alimaven (http\://maven.aliyun.com/repository/public/)\: \u4E0D\u77E5\u9053\u8FD9\u6837\u7684\u4E3B\u673A\u3002 (maven.aliyun.com)

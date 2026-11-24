@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="daoha.top.infrastructure.dao.IChannelApiKeyDao">
+
+    <!-- 渠道多 Key 池结果映射：channel_api_keys 表字段 -> ChannelApiKeyPO -->
+    <resultMap id="ChannelApiKeyMap" type="daoha.top.infrastructure.dao.po.ChannelApiKeyPO">
+        <id column="id" property="id"/>
+        <result column="channel_id" property="channelId"/>
+        <result column="name" property="name"/>
+        <result column="api_key" property="apiKey"/>
+        <result column="weight" property="weight"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <!-- 全字段片段：后续查询复用，避免列清单漂移 -->
+    <sql id="allColumns">
+        id, channel_id, name, api_key, weight, status, created_at, updated_at
+    </sql>
+
+    <!-- 查询渠道全部 Key（含停用）：按 weight 降序排，管理端列表展示 -->
+    <select id="listByChannel" resultMap="ChannelApiKeyMap">
+        SELECT <include refid="allColumns"/>
+        FROM channel_api_keys
+        WHERE channel_id = #{channelId}
+        ORDER BY weight DESC, created_at ASC
+    </select>
+
+    <!-- 查询渠道已启用 Key（status=1）：加权轮换选取上游 Key 的候选集 -->
+    <select id="listEnabledByChannel" resultMap="ChannelApiKeyMap">
+        SELECT <include refid="allColumns"/>
+        FROM channel_api_keys
+        WHERE channel_id = #{channelId} AND status = 1
+        ORDER BY weight DESC, created_at ASC
+    </select>
+
+    <!-- 按主键查单条 Key -->
+    <select id="getById" parameterType="java.lang.String" resultMap="ChannelApiKeyMap">
+        SELECT <include refid="allColumns"/>
+        FROM channel_api_keys
+        WHERE id = #{id}
+    </select>
+
+    <!-- 新增池内 Key -->
+    <insert id="insert" parameterType="daoha.top.infrastructure.dao.po.ChannelApiKeyPO">
+        INSERT INTO channel_api_keys (id, channel_id, name, api_key, weight, status, created_at, updated_at)
+        VALUES (#{id}, #{channelId}, #{name}, #{apiKey}, #{weight}, #{status}, #{createdAt}, #{updatedAt})
+    </insert>
+
+    <!-- 更新 Key 的名称/密钥/权重/启停（不含 channel_id，Key 不允许换渠道） -->
+    <update id="update" parameterType="daoha.top.infrastructure.dao.po.ChannelApiKeyPO">
+        UPDATE channel_api_keys
+        SET name       = #{name},
+            api_key    = #{apiKey},
+            weight     = #{weight},
+            status     = #{status},
+            updated_at = #{updatedAt}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 按主键删除单条 Key -->
+    <delete id="delete" parameterType="java.lang.String">
+        DELETE FROM channel_api_keys WHERE id = #{id}
+    </delete>
+
+    <!-- 删除渠道下全部 Key：删除渠道时级联清理，避免孤儿记录 -->
+    <delete id="deleteByChannel" parameterType="java.lang.String">
+        DELETE FROM channel_api_keys WHERE channel_id = #{channelId}
+    </delete>
+
+</mapper>

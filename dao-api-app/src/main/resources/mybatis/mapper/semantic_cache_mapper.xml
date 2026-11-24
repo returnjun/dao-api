@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="daoha.top.infrastructure.dao.ISemanticCacheDao">
+
+    <!-- 语义缓存结果映射：semantic_cache 表字段 -> SemanticCachePO -->
+    <resultMap id="SemanticCacheMap" type="daoha.top.infrastructure.dao.po.SemanticCachePO">
+        <id column="id" property="id"/>
+        <result column="cache_key" property="cacheKey"/>
+        <result column="model" property="model"/>
+        <result column="request_body" property="requestBody"/>
+        <result column="response_body" property="responseBody"/>
+        <result column="prompt_tokens" property="promptTokens"/>
+        <result column="completion_tokens" property="completionTokens"/>
+        <result column="total_tokens" property="totalTokens"/>
+        <result column="hit_count" property="hitCount"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="last_hit_at" property="lastHitAt"/>
+        <result column="expires_at" property="expiresAt"/>
+    </resultMap>
+
+    <!-- 全字段片段：后续查询复用，避免列清单漂移 -->
+    <sql id="allColumns">
+        id, cache_key, model, request_body, response_body,
+        prompt_tokens, completion_tokens, total_tokens,
+        hit_count, created_at, last_hit_at, expires_at
+    </sql>
+
+    <!-- 按缓存键精确命中：SQL 内联过期校验，过期条目即使存在也不返回 -->
+    <select id="getByKey" resultMap="SemanticCacheMap">
+        SELECT <include refid="allColumns"/>
+        FROM semantic_cache
+        WHERE cache_key = #{cacheKey}
+          AND (expires_at IS NULL OR expires_at &gt; NOW())
+    </select>
+
+    <!-- 写入缓存：cache_key 唯一键冲突时视为重复请求，覆盖响应体与 token 统计（hit_count 保留累计值） -->
+    <insert id="upsert" parameterType="daoha.top.infrastructure.dao.po.SemanticCachePO">
+        INSERT INTO semantic_cache (id, cache_key, model, request_body, response_body,
+                                    prompt_tokens, completion_tokens, total_tokens,
+                                    hit_count, created_at, last_hit_at, expires_at)
+        VALUES (#{id}, #{cacheKey}, #{model}, #{requestBody}, #{responseBody},
+                #{promptTokens}, #{completionTokens}, #{totalTokens},
+                #{hitCount}, #{createdAt}, #{lastHitAt}, #{expiresAt})
+        ON DUPLICATE KEY UPDATE
+            model              = VALUES(model),
+            request_body       = VALUES(request_body),
+            response_body      = VALUES(response_body),
+            prompt_tokens      = VALUES(prompt_tokens),
+            completion_tokens  = VALUES(completion_tokens),
+            total_tokens       = VALUES(total_tokens),
+            created_at         = VALUES(created_at),
+            expires_at         = VALUES(expires_at)
+    </insert>
+
+    <!-- 命中统计回写：hit_count 自增 + 刷新最后命中时间；COALESCE 兜底历史 NULL 值 -->
+    <update id="recordHit">
+        UPDATE semantic_cache
+        SET hit_count   = COALESCE(hit_count, 0) + 1,
+            last_hit_at = #{lastHitAt}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 最近缓存列表：管理端查看，按创建时间倒序限量返回 -->
+    <select id="listRecent" resultMap="SemanticCacheMap">
+        SELECT <include refid="allColumns"/>
+        FROM semantic_cache
+        ORDER BY created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 清空全部缓存 -->
+    <delete id="clear">
+        DELETE FROM semantic_cache
+    </delete>
+
+    <!-- 过期清理：物理删除 expires_at 已到期的条目（NULL 视为永不过期，不删） -->
+    <delete id="evictExpired">
+        DELETE FROM semantic_cache WHERE expires_at IS NOT NULL AND expires_at &lt;= NOW()
+    </delete>
+
+    <!-- 汇总统计：条目数与累计命中次数 -->
+    <select id="stats" resultType="java.util.Map">
+        SELECT
+            COUNT(*) AS entries,
+            COALESCE(SUM(hit_count), 0) AS totalHits
+        FROM semantic_cache
+    </select>
+
+</mapper>

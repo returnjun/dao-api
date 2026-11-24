@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="daoha.top.infrastructure.dao.IPromptTemplateDao">
+
+    <!-- Prompt 模板结果映射：prompt_templates 表字段 -> PromptTemplatePO -->
+    <resultMap id="PromptTemplateMap" type="daoha.top.infrastructure.dao.po.PromptTemplatePO">
+        <id column="id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="description" property="description"/>
+        <result column="template" property="template"/>
+        <result column="variables" property="variables"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <!-- 全字段片段：后续查询复用，避免列清单漂移 -->
+    <sql id="allColumns">
+        id, name, description, template, variables, created_at, updated_at
+    </sql>
+
+    <!-- 模板列表：按创建时间倒序，管理端展示 -->
+    <select id="listAll" resultMap="PromptTemplateMap">
+        SELECT <include refid="allColumns"/>
+        FROM prompt_templates
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 按主键查单条模板 -->
+    <select id="getById" parameterType="java.lang.String" resultMap="PromptTemplateMap">
+        SELECT <include refid="allColumns"/>
+        FROM prompt_templates
+        WHERE id = #{id}
+    </select>
+
+    <!-- 按名称查模板：name 唯一，业务渲染侧的主要查找入口 -->
+    <select id="getByName" parameterType="java.lang.String" resultMap="PromptTemplateMap">
+        SELECT <include refid="allColumns"/>
+        FROM prompt_templates
+        WHERE name = #{name}
+    </select>
+
+    <!-- 新增模板：name 唯一键冲突时报错，由上层转为业务提示 -->
+    <insert id="insert" parameterType="daoha.top.infrastructure.dao.po.PromptTemplatePO">
+        INSERT INTO prompt_templates (id, name, description, template, variables, created_at, updated_at)
+        VALUES (#{id}, #{name}, #{description}, #{template}, #{variables}, #{createdAt}, #{updatedAt})
+    </insert>
+
+    <!-- 更新模板内容/描述/变量（name 不可改，作为业务标识） -->
+    <update id="update" parameterType="daoha.top.infrastructure.dao.po.PromptTemplatePO">
+        UPDATE prompt_templates
+        SET description = #{description},
+            template    = #{template},
+            variables   = #{variables},
+            updated_at  = #{updatedAt}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 按主键删除模板 -->
+    <delete id="delete" parameterType="java.lang.String">
+        DELETE FROM prompt_templates WHERE id = #{id}
+    </delete>
+
+</mapper>

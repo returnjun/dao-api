@@ -2,6 +2,9 @@ package daoha.top.types.exception;
 
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+/**
+ * @author daohaha
+ */
 
 @EqualsAndHashCode(callSuper = true)
 @Data

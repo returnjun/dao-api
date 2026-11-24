@@ -1,5 +1,5 @@
 CONTAINER_NAME=dao-api
-IMAGE_NAME=system/dao-api:1.0-SNAPSHOT
+IMAGE_NAME=system/dao-api-app:1.0.0-SNAPSHOT
 PORT=8091
 
 echo "容器部署开始 ${CONTAINER_NAME}"

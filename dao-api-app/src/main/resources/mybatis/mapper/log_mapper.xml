@@ -121,14 +121,39 @@
         FROM request_logs
     </select>
 
-    <select id="getDashboardStats" resultType="java.util.Map">
+    <select id="getDashboardStats" resultType="daoha.top.domain.log.model.entity.LogStatsEntity">
         SELECT
-            (SELECT COUNT(*) FROM request_logs) AS totalRequests,
-            (SELECT COALESCE(SUM(total_tokens), 0) FROM request_logs) AS totalTokens,
-            (SELECT COUNT(*) FROM request_logs WHERE status_code &gt;= 400) AS totalErrors,
-            (SELECT COALESCE(AVG(duration_ms), 0) FROM request_logs) AS avgDurationMs,
+            COUNT(*) AS totalRequests,
+            COALESCE(SUM(total_tokens), 0) AS totalTokens,
+            COUNT(CASE WHEN status_code &gt;= 400 THEN 1 END) AS totalErrors,
+            COUNT(CASE WHEN status_code BETWEEN 200 AND 299 THEN 1 END) AS successfulRequests,
+            COUNT(CASE WHEN stream = 1 THEN 1 END) AS streamRequests,
+            COUNT(duration_ms) AS timedRequests,
+            COALESCE(AVG(duration_ms), 0) AS avgDurationMs,
+            COUNT(DISTINCT NULLIF(TRIM(model), '')) AS modelCount,
+            (SELECT COUNT(*) FROM channels) AS totalChannels,
             (SELECT COUNT(*) FROM channels WHERE status = 1) AS activeChannels,
             (SELECT COUNT(*) FROM api_keys WHERE status = 1) AS activeApiKeys
+        FROM request_logs
+    </select>
+
+    <select id="getRecentActivity" resultType="daoha.top.domain.stats.model.valobj.RecentRequest">
+        SELECT model, channel_name, status_code, duration_ms, total_tokens, created_at
+        FROM request_logs
+        ORDER BY seq DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="getLatestModelTests" resultType="daoha.top.domain.stats.model.valobj.ModelTestSample">
+        SELECT r.model, r.created_at AS testedAt, r.duration_ms AS durationMs, r.status_code AS statusCode
+        FROM request_logs r
+        JOIN (
+            SELECT MAX(t.seq) AS seq
+            FROM request_logs t JOIN channels c ON c.id = t.channel_id AND c.status = 1
+            WHERE t.mode = 'model_test' AND t.model IS NOT NULL
+            GROUP BY BINARY t.model
+        ) latest ON latest.seq = r.seq
+        ORDER BY r.seq DESC
     </select>
 
     <select id="searchLogs" resultMap="RequestLogMap">

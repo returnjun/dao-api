@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>模型目录 · DaoApi</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/guest.css">
+  <script src="/js/theme.js"></script>
+  <script src="/js/session.js"></script>
+  <script src="/js/guest.js" defer></script>
+</head>
+<body class="guest-page">
+  <div class="catalog-shell">
+    <header class="catalog-top">
+      <div class="catalog-brand"><img src="/favicon.svg" alt="" width="35" height="35"><span>DaoApi</span></div>
+      <div class="guest-account"><span>游客 · 只读</span><button id="leaveGuest" type="button" class="btn btn-secondary">退出游客模式</button></div>
+    </header>
+    <main>
+      <section class="catalog-hero contours" aria-labelledby="catalogTitle">
+        <div><h1 id="catalogTitle">模型目录</h1><p>查看已启用渠道提供的模型与最近一次测试结果。</p></div>
+        <dl class="catalog-metrics">
+          <div><dt>可访问模型</dt><dd id="modelCount">—</dd></div>
+          <div><dt>最近一次测试耗时</dt><dd id="latestDuration">—</dd><dd class="latest-model" id="latestModel"></dd></div>
+        </dl>
+      </section>
+      <section class="catalog-panel" aria-labelledby="listTitle">
+        <div class="catalog-tools"><h2 id="listTitle">模型列表</h2>
+          <label class="catalog-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+            <input type="search" id="modelSearch" aria-label="搜索模型名称" placeholder="搜索模型名称" disabled>
+          </label>
+        </div>
+        <p id="catalogStatus" role="status">正在读取模型目录…</p>
+        <table class="catalog-table" id="catalogTable" hidden>
+          <thead><tr><th scope="col">模型名称</th><th scope="col">最近测试时间</th><th scope="col">测试耗时</th><th scope="col">结果</th></tr></thead>
+          <tbody id="catalogRows"></tbody>
+        </table>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

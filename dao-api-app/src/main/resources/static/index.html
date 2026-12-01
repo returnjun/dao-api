@@ -1,88 +1,82 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>WaLiAPI - 本地 LLM API 网关</title>
-<link rel="stylesheet" href="css/variables.css">
-<link rel="stylesheet" href="css/base.css">
-<link rel="stylesheet" href="css/components.css">
-<link rel="stylesheet" href="css/pages.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DaoApi · 网关控制台</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+  <script src="/js/theme.js"></script>
+  <script src="/js/session.js"></script>
 </head>
 <body>
-<button class="menu-toggle" onclick="toggleSidebar()" aria-label="菜单">
-  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
-</button>
-<div class="app">
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar-logo-card">
-      <div class="sidebar-logo">
-        <div class="logo-icon">W</div>
-        <div style="min-width:0;flex:1">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-            <h1>WaLiAPI</h1>
-            <button class="theme-toggle" onclick="toggleTheme()" id="themeBtn" title="切换主题"></button>
-          </div>
-          <p>AI 网关 · 统一模型配置和负载</p>
-        </div>
+  <div class="app">
+    <aside class="sidebar" id="sidebar" aria-label="工作区">
+      <div class="sidebar-brand">
+        <img src="/favicon.svg" alt="" width="38" height="38">
+        <span class="wordmark">DaoApi</span>
+        <button type="button" class="icon-button drawer-close" aria-label="关闭菜单" onclick="setSidebar(false)">×</button>
       </div>
-    </div>
-    <nav class="sidebar-nav" id="nav"></nav>
-    <div class="sidebar-footer" id="sidebarFooter"></div>
-  </aside>
-  <div class="sidebar-backdrop" id="backdrop" onclick="toggleSidebar()"></div>
-  <main class="main">
-    <div class="main-scroll">
+      <nav class="sidebar-nav" id="nav" aria-label="主导航"></nav>
+      <div class="sidebar-bottom">
+        <div class="endpoint-card contours">
+          <div class="endpoint-heading"><span id="endpointIcon"></span>网关接入地址</div>
+          <code id="endpointUrl"></code>
+          <button type="button" id="copyEndpoint" class="endpoint-copy">复制地址</button>
+        </div>
+        <button type="button" id="logoutBtn" class="logout-button" onclick="doLogout()">退出登录</button>
+      </div>
+    </aside>
+    <button type="button" class="sidebar-backdrop" id="backdrop" aria-label="收起菜单" tabindex="-1" onclick="setSidebar(false)" hidden></button>
+
+    <header class="topbar">
+      <button type="button" class="icon-button menu-toggle" id="menuToggle" aria-label="打开菜单" aria-controls="sidebar" aria-expanded="false" onclick="setSidebar(true)"></button>
+      <span class="mobile-wordmark wordmark"><img src="/favicon.svg" alt="" width="24" height="24">DaoApi</span>
+      <button type="button" class="search-launch" id="searchLaunch" aria-label="搜索功能" aria-haspopup="dialog">
+        <span id="searchIcon"></span><span class="search-hint">搜索功能…</span><kbd id="searchShortcut">Ctrl K</kbd>
+      </button>
+      <div class="topbar-end">
+        <span class="service-state" id="serviceState"><i></i><span>检测中</span></span>
+        <button type="button" class="icon-button" id="themeBtn" aria-label="切换主题" title="切换主题" onclick="toggleTheme()"></button>
+        <div class="account"><span class="avatar" id="accountMark" aria-hidden="true">·</span><span id="accountName">账户</span></div>
+      </div>
+    </header>
+
+    <main class="main" id="workspace">
       <div class="page-container" data-page="dashboard"></div>
-      <div class="page-container" data-page="channels" style="display:none"></div>
-      <div class="page-container" data-page="models" style="display:none"></div>
-      <div class="page-container" data-page="apikeys" style="display:none"></div>
-      <div class="page-container" data-page="agents" style="display:none"></div>
-      <div class="page-container" data-page="logs" style="display:none"></div>
-      <div class="page-container" data-page="knowledge" style="display:none"></div>
-      <div class="page-container" data-page="wiki" style="display:none"></div>
-      <div class="page-container" data-page="security" style="display:none"></div>
-      <div class="page-container" data-page="usage" style="display:none"></div>
-    </div>
-  </main>
-</div>
+      <div class="page-container" data-page="channels" hidden></div>
+      <div class="page-container" data-page="models" hidden></div>
+      <div class="page-container" data-page="apikeys" hidden></div>
+      <div class="page-container" data-page="logs" hidden></div>
+      <div class="page-container" data-page="security" hidden></div>
+      <div class="page-container" data-page="usage" hidden></div>
+    </main>
+  </div>
 
-<div class="modal-overlay" id="modalOverlay">
-  <div class="modal" id="modalContent"></div>
-</div>
+  <dialog class="page-search" id="pageSearch" aria-labelledby="searchTitle">
+    <div class="search-head"><h2 id="searchTitle">搜索功能</h2><button class="icon-button" type="button" aria-label="关闭搜索" onclick="document.getElementById('pageSearch').close()">×</button></div>
+    <input type="search" id="searchInput" class="input" placeholder="输入页面名称或关键词" aria-label="页面名称或关键词" autocomplete="off">
+    <div class="search-results" id="searchResults"></div>
+  </dialog>
+  <div class="modal-overlay" id="modalOverlay"><div class="modal" id="modalContent" role="dialog" aria-modal="true" aria-label="管理操作"></div></div>
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-<div class="toast-container" id="toastContainer"></div>
-
-<script src="js/icons.js"></script>
-<script src="js/helpers.js"></script>
-<script src="js/api.js"></script>
-<script src="js/state.js"></script>
-<script src="js/components.js"></script>
-<script src="js/pages/dashboard.js"></script>
-<script src="js/pages/channels.js"></script>
-<script src="js/pages/models.js"></script>
-<script src="js/pages/apikeys.js"></script>
-<script src="js/pages/agents.js"></script>
-<script src="js/pages/logs.js"></script>
-<script src="js/pages/knowledge.js"></script>
-<script src="js/pages/wiki.js"></script>
-<script src="js/pages/security.js"></script>
-<script src="js/pages/usage.js"></script>
-<script>
-document.getElementById('modalOverlay').addEventListener('click',function(e){
-  if(e.target.id==='modalOverlay')closeModal();
-});
-document.addEventListener('keydown',function(e){if(e.key==='Escape')closeModal()});
-
-initTheme();
-renderNav();
-renderSidebarFooter();
-['dashboard','channels','models','apikeys','agents','logs','knowledge','wiki','security','usage'].forEach(id=>{
-  updatePage(id);
-});
-loadDashboard();
-// 定时刷新服务状态
-setInterval(renderSidebarFooter,5000);
-</script>
+  <script src="/js/icons.js"></script>
+  <script src="/js/helpers.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/state.js"></script>
+  <script src="/js/components.js"></script>
+  <script src="/js/pages/dashboard.js"></script>
+  <script src="/js/pages/channels.js"></script>
+  <script src="/js/pages/models.js"></script>
+  <script src="/js/pages/apikeys.js"></script>
+  <script src="/js/pages/logs.js"></script>
+  <script src="/js/pages/security.js"></script>
+  <script src="/js/pages/usage.js"></script>
+  <script>initConsole();</script>
 </body>
 </html>

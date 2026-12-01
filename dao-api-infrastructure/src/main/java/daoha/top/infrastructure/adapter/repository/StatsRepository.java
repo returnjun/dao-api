@@ -1,20 +1,17 @@
 package daoha.top.infrastructure.adapter.repository;
 
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Repository;
 import daoha.top.domain.log.model.entity.LogStatsEntity;
 import daoha.top.domain.stats.adapter.repository.IStatsRepository;
+import daoha.top.domain.stats.model.valobj.ModelTestSample;
+import java.util.List;
 import daoha.top.infrastructure.dao.ILogDao;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Map;
-/**
- * @author daohaha
- */
-
-@Slf4j
 @Repository
 public class StatsRepository implements IStatsRepository {
-
+    private static final int ACTIVITY_LIMIT = 50;
     private final ILogDao logDao;
 
     public StatsRepository(ILogDao logDao) {
@@ -22,43 +19,15 @@ public class StatsRepository implements IStatsRepository {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public LogStatsEntity getDashboardStats() {
-        Map<String, Object> stats = logDao.getDashboardStats();
-        if (stats == null) {
-            return LogStatsEntity.builder()
-                    .totalRequests(0)
-                    .totalTokens(0)
-                    .totalErrors(0)
-                    .avgDurationMs(0)
-                    .activeChannels(0)
-                    .activeApiKeys(0)
-                    .build();
-        }
-        return LogStatsEntity.builder()
-                .totalRequests(toLong(stats.get("totalRequests")))
-                .totalTokens(toLong(stats.get("totalTokens")))
-                .totalErrors(toLong(stats.get("totalErrors")))
-                .avgDurationMs(toDouble(stats.get("avgDurationMs")))
-                .activeChannels(toInt(stats.get("activeChannels")))
-                .activeApiKeys(toInt(stats.get("activeApiKeys")))
-                .build();
+        LogStatsEntity snapshot = logDao.getDashboardStats();
+        snapshot.setRecentRequests(logDao.getRecentActivity(ACTIVITY_LIMIT));
+        return snapshot;
     }
 
-    private long toLong(Object val) {
-        if (val == null) return 0;
-        if (val instanceof Number) return ((Number) val).longValue();
-        return Long.parseLong(val.toString());
-    }
-
-    private int toInt(Object val) {
-        if (val == null) return 0;
-        if (val instanceof Number) return ((Number) val).intValue();
-        return Integer.parseInt(val.toString());
-    }
-
-    private double toDouble(Object val) {
-        if (val == null) return 0;
-        if (val instanceof Number) return ((Number) val).doubleValue();
-        return Double.parseDouble(val.toString());
+    @Override
+    public List<ModelTestSample> getLatestModelTests() {
+        return logDao.getLatestModelTests();
     }
 }

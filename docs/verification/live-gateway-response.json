@@ -1,0 +1,8 @@
+{
+  "model": "deepseek-flash",
+  "upstreamModel": "deepseek-flash",
+  "statusCode": 200,
+  "totalTokens": 55,
+  "durationMs": 1039,
+  "responseChoices": "[{\"finish_reason\":\"stop\",\"flag\":0,\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"OK\",\"reasoning_content\":\"The user says \\\"Reply with OK only.\\\" So I should reply with \\\"OK\\\".\"}}]"
+}

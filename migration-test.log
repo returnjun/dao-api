@@ -1,18 +1,482 @@
 [INFO] Scanning for projects...
-Downloading from alimaven: http://maven.aliyun.com/repository/public/org/springframework/boot/spring-boot-starter-parent/3.4.3/spring-boot-starter-parent-3.4.3.pom
-Downloading from 2659764-release-FzRINp: https://packages.aliyun.com/69f4049af167bac7fd258315/maven/2659764-release-fzrinp/org/springframework/boot/spring-boot-starter-parent/3.4.3/spring-boot-starter-parent-3.4.3.pom
-Downloading from nexus-aliyun: https://maven.aliyun.com/nexus/content/groups/public/org/springframework/boot/spring-boot-starter-parent/3.4.3/spring-boot-starter-parent-3.4.3.pom
-[ERROR] [ERROR] Some problems were encountered while processing the POMs:
-[FATAL] Non-resolvable parent POM for daoha.top:dao-api:1.0.0-SNAPSHOT: Could not transfer artifact org.springframework.boot:spring-boot-starter-parent:pom:3.4.3 from/to alimaven (http://maven.aliyun.com/repository/public/): ��֪�������������� (maven.aliyun.com) and 'parent.relativePath' points at wrong local POM @ line 59, column 13
- @ 
-[ERROR] The build could not read 1 project -> [Help 1]
-[ERROR]   
-[ERROR]   The project daoha.top:dao-api:1.0.0-SNAPSHOT (D:\self_study\javaѧϰ\agent����\dao-api\pom.xml) has 1 error
-[ERROR]     Non-resolvable parent POM for daoha.top:dao-api:1.0.0-SNAPSHOT: Could not transfer artifact org.springframework.boot:spring-boot-starter-parent:pom:3.4.3 from/to alimaven (http://maven.aliyun.com/repository/public/): ��֪�������������� (maven.aliyun.com) and 'parent.relativePath' points at wrong local POM @ line 59, column 13: Unknown host ��֪�������������� (maven.aliyun.com) -> [Help 2]
-[ERROR] 
-[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
-[ERROR] Re-run Maven using the -X switch to enable full debug logging.
-[ERROR] 
-[ERROR] For more information about the errors and possible solutions, please read the following articles:
-[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/ProjectBuildingException
-[ERROR] [Help 2] http://cwiki.apache.org/confluence/display/MAVEN/UnresolvableModelException
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Build Order:
+[INFO] 
+[INFO] dao-api                                                            [pom]
+[INFO] dao-api-types                                                      [jar]
+[INFO] dao-api-api                                                        [jar]
+[INFO] dao-api-domain                                                     [jar]
+[INFO] dao-api-case                                                       [jar]
+[INFO] dao-api-infrastructure                                             [jar]
+[INFO] dao-api-trigger                                                    [jar]
+[INFO] dao-api-app                                                        [jar]
+[INFO] 
+[INFO] -------------------------< daoha.top:dao-api >--------------------------
+[INFO] Building dao-api 1.0.0-SNAPSHOT                                    [1/8]
+[INFO]   from pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] ----------------------< daoha.top:dao-api-types >-----------------------
+[INFO] Building dao-api-types 1.0.0-SNAPSHOT                              [2/8]
+[INFO]   from dao-api-types\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[WARNING] Parameter 'propertiesEncoding' is unknown for plugin 'maven-resources-plugin:2.5:resources (default-resources)'
+[WARNING] Parameter 'propertiesEncoding' is unknown for plugin 'maven-resources-plugin:2.5:testResources (default-testResources)'
+[INFO] 
+[INFO] --- resources:2.5:resources (default-resources) @ dao-api-types ---
+[debug] execute contextualize
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-types\src\main\resources
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-types\src\main\resources
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ dao-api-types ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- resources:2.5:testResources (default-testResources) @ dao-api-types ---
+[debug] execute contextualize
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-types\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ dao-api-types ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.5.2:test (default-test) @ dao-api-types ---
+[INFO] No tests to run.
+[INFO] 
+[INFO] --- jar:3.4.2:jar (default-jar) @ dao-api-types ---
+[INFO] 
+[INFO] -----------------------< daoha.top:dao-api-api >------------------------
+[INFO] Building dao-api-api 1.0.0-SNAPSHOT                                [3/8]
+[INFO]   from dao-api-api\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[WARNING] Parameter 'propertiesEncoding' is unknown for plugin 'maven-resources-plugin:2.5:resources (default-resources)'
+[WARNING] Parameter 'propertiesEncoding' is unknown for plugin 'maven-resources-plugin:2.5:testResources (default-testResources)'
+[INFO] 
+[INFO] --- resources:2.5:resources (default-resources) @ dao-api-api ---
+[debug] execute contextualize
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-api\src\main\resources
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-api\src\main\resources
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ dao-api-api ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- resources:2.5:testResources (default-testResources) @ dao-api-api ---
+[debug] execute contextualize
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-api\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ dao-api-api ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.5.2:test (default-test) @ dao-api-api ---
+[INFO] No tests to run.
+[INFO] 
+[INFO] --- jar:3.4.2:jar (default-jar) @ dao-api-api ---
+[INFO] 
+[INFO] ----------------------< daoha.top:dao-api-domain >----------------------
+[INFO] Building dao-api-domain 1.0.0-SNAPSHOT                             [4/8]
+[INFO]   from dao-api-domain\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[WARNING] Parameter 'propertiesEncoding' is unknown for plugin 'maven-resources-plugin:2.5:resources (default-resources)'
+[WARNING] Parameter 'propertiesEncoding' is unknown for plugin 'maven-resources-plugin:2.5:testResources (default-testResources)'
+[INFO] 
+[INFO] --- resources:2.5:resources (default-resources) @ dao-api-domain ---
+[debug] execute contextualize
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-domain\src\main\resources
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-domain\src\main\resources
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ dao-api-domain ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- resources:2.5:testResources (default-testResources) @ dao-api-domain ---
+[debug] execute contextualize
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-domain\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ dao-api-domain ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- surefire:3.5.2:test (default-test) @ dao-api-domain ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running daoha.top.domain.channel.service.dispatcher.DispatcherTest
+15:22:31.966 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 3 candidate(s)
+15:22:31.986 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:31.988 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:31.992 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:31.996 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:31.998 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:31.999 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:31.999 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:31.999 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:31.999 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:31.999 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:31.999 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.000 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.000 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.000 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.000 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.000 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.000 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.000 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.000 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.001 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.001 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.001 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.001 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.001 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.001 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.002 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.002 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.002 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.002 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.002 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.002 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.002 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.002 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.003 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.003 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.003 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.003 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.003 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.003 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.003 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.003 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.004 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.004 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.004 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.004 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.004 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.004 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.004 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.004 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.005 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.005 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.005 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.005 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.005 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.005 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.005 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.006 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.006 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.006 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.006 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.006 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.006 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.007 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.007 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.007 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.007 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.007 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.007 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.008 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.008 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.008 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.008 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.008 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.008 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.008 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.008 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.009 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.009 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.009 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.009 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.009 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.009 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.009 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.009 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.009 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.009 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.011 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.011 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.011 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.011 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.011 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.012 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.012 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.012 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.012 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.012 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.012 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.012 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.013 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.013 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.013 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.013 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.013 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.013 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.013 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.013 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.014 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.014 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.014 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.014 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.014 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.014 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.015 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.015 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.015 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.015 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.015 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.015 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.015 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.015 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.016 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.016 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.016 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.016 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.016 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.017 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.017 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.017 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.017 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.018 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.018 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.018 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.018 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.018 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.018 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.018 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.018 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.018 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.019 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.019 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.019 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.019 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.019 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.019 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.019 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.019 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.019 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.020 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.020 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.020 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.020 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.020 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.020 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.020 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.020 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.020 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.021 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.021 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.021 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.021 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.021 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.021 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.021 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.021 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.021 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.022 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.022 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.022 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.022 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.022 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.022 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.022 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.022 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.022 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.022 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.022 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.023 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.023 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.023 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.023 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.023 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.023 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.023 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.023 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.023 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.023 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.024 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.024 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.024 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.024 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.024 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.025 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.025 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.025 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.025 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.025 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.025 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.025 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.025 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.027 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.027 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.027 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.027 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+15:22:32.031 [main] INFO daoha.top.domain.channel.service.dispatcher.Dispatcher -- Planned route for model=gpt-4o with 1 candidate(s)
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.183 s -- in daoha.top.domain.channel.service.dispatcher.DispatcherTest
+[INFO] Running daoha.top.domain.channel.service.ratelimit.RateLimitServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.075 s -- in daoha.top.domain.channel.service.ratelimit.RateLimitServiceTest
+[INFO] Running daoha.top.domain.gateway.service.route.PlanExecutorTest
+15:22:32.305 [main] WARN daoha.top.domain.gateway.service.route.PlanExecutor -- Attempt 1 failed status=502 channel=a, trying next candidate
+15:22:32.305 [main] WARN daoha.top.domain.gateway.service.route.PlanExecutor -- Attempt 2 failed status=500 channel=b, trying next candidate
+15:22:32.305 [main] INFO daoha.top.domain.gateway.service.route.PlanExecutor -- Plan attempt 3 succeeded channel=c model=gpt-4o -> gpt-4o
+15:22:32.307 [main] WARN daoha.top.domain.gateway.service.route.PlanExecutor -- Attempt 1 failed status=502 channel=a, trying next candidate
+15:22:32.307 [main] WARN daoha.top.domain.gateway.service.route.PlanExecutor -- Attempt 2 failed status=503 channel=b, trying next candidate
+15:22:32.309 [main] INFO daoha.top.domain.gateway.service.route.PlanExecutor -- Plan attempt 1 succeeded channel=a model=gpt-4o -> gpt-4o
+15:22:32.311 [main] WARN daoha.top.domain.gateway.service.route.PlanExecutor -- Attempt 1 failed status=500 channel=a, trying next candidate
+15:22:32.311 [main] INFO daoha.top.domain.gateway.service.route.PlanExecutor -- Plan attempt 2 succeeded channel=b model=gpt-4o -> gpt-4o
+15:22:32.315 [main] INFO daoha.top.domain.gateway.service.route.PlanExecutor -- Stream plan attempt 1 channel=a model=gpt-4o -> gpt-4o
+15:22:32.316 [main] WARN daoha.top.domain.gateway.service.route.PlanExecutor -- Stream attempt 1 failed before first chunk (connection refused), trying next candidate
+15:22:32.316 [main] INFO daoha.top.domain.gateway.service.route.PlanExecutor -- Stream plan attempt 2 channel=b model=gpt-4o -> gpt-4o
+15:22:32.320 [main] INFO daoha.top.domain.gateway.service.route.PlanExecutor -- Stream plan attempt 1 channel=a model=gpt-4o -> gpt-4o
+15:22:32.320 [main] WARN daoha.top.domain.gateway.service.route.PlanExecutor -- Stream attempt 1 failed before first chunk (connection refused), trying next candidate
+15:22:32.320 [main] INFO daoha.top.domain.gateway.service.route.PlanExecutor -- Stream plan attempt 2 channel=b model=gpt-4o -> gpt-4o
+15:22:32.323 [main] INFO daoha.top.domain.gateway.service.route.PlanExecutor -- Stream plan attempt 1 channel=a model=gpt-4o -> gpt-4o
+15:22:32.326 [main] INFO daoha.top.domain.gateway.service.route.PlanExecutor -- Stream plan attempt 1 channel=a model=gpt-4o -> deepseek-chat
+15:22:32.328 [main] WARN daoha.top.domain.gateway.service.route.PlanExecutor -- Attempt 1 failed non-retryable status=401 channel=a
+15:22:32.330 [main] INFO daoha.top.domain.gateway.service.route.PlanExecutor -- Plan attempt 1 succeeded channel=a model=gpt-4o -> gpt-4o
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.209 s -- in daoha.top.domain.gateway.service.route.PlanExecutorTest
+[INFO] Running daoha.top.domain.prompt.service.PromptTemplateServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.145 s -- in daoha.top.domain.prompt.service.PromptTemplateServiceTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 29, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] 
+[INFO] --- jar:3.4.2:jar (default-jar) @ dao-api-domain ---
+[INFO] 
+[INFO] -----------------------< daoha.top:dao-api-case >-----------------------
+[INFO] Building dao-api-case 1.0.0-SNAPSHOT                               [5/8]
+[INFO]   from dao-api-case\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[WARNING] Parameter 'propertiesEncoding' is unknown for plugin 'maven-resources-plugin:2.5:resources (default-resources)'
+[WARNING] Parameter 'propertiesEncoding' is unknown for plugin 'maven-resources-plugin:2.5:testResources (default-testResources)'
+[INFO] 
+[INFO] --- resources:2.5:resources (default-resources) @ dao-api-case ---
+[debug] execute contextualize
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-case\src\main\resources
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-case\src\main\resources
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ dao-api-case ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- resources:2.5:testResources (default-testResources) @ dao-api-case ---
+[debug] execute contextualize
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-case\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ dao-api-case ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.5.2:test (default-test) @ dao-api-case ---
+[INFO] No tests to run.
+[INFO] 
+[INFO] --- jar:3.4.2:jar (default-jar) @ dao-api-case ---
+[INFO] 
+[INFO] ------------------< daoha.top:dao-api-infrastructure >------------------
+[INFO] Building dao-api-infrastructure 1.0.0-SNAPSHOT                     [6/8]
+[INFO]   from dao-api-infrastructure\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[WARNING] Parameter 'propertiesEncoding' is unknown for plugin 'maven-resources-plugin:2.5:resources (default-resources)'
+[WARNING] Parameter 'propertiesEncoding' is unknown for plugin 'maven-resources-plugin:2.5:testResources (default-testResources)'
+[INFO] 
+[INFO] --- resources:2.5:resources (default-resources) @ dao-api-infrastructure ---
+[debug] execute contextualize
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-infrastructure\src\main\resources
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-infrastructure\src\main\resources
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ dao-api-infrastructure ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- resources:2.5:testResources (default-testResources) @ dao-api-infrastructure ---
+[debug] execute contextualize
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-infrastructure\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ dao-api-infrastructure ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.5.2:test (default-test) @ dao-api-infrastructure ---
+[INFO] No tests to run.
+[INFO] 
+[INFO] --- jar:3.4.2:jar (default-jar) @ dao-api-infrastructure ---
+[INFO] 
+[INFO] ---------------------< daoha.top:dao-api-trigger >----------------------
+[INFO] Building dao-api-trigger 1.0.0-SNAPSHOT                            [7/8]
+[INFO]   from dao-api-trigger\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[WARNING] Parameter 'propertiesEncoding' is unknown for plugin 'maven-resources-plugin:2.5:resources (default-resources)'
+[WARNING] Parameter 'propertiesEncoding' is unknown for plugin 'maven-resources-plugin:2.5:testResources (default-testResources)'
+[INFO] 
+[INFO] --- resources:2.5:resources (default-resources) @ dao-api-trigger ---
+[debug] execute contextualize
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-trigger\src\main\resources
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-trigger\src\main\resources
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ dao-api-trigger ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- resources:2.5:testResources (default-testResources) @ dao-api-trigger ---
+[debug] execute contextualize
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-trigger\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ dao-api-trigger ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.5.2:test (default-test) @ dao-api-trigger ---
+[INFO] No tests to run.
+[INFO] 
+[INFO] --- jar:3.4.2:jar (default-jar) @ dao-api-trigger ---
+[INFO] 
+[INFO] -----------------------< daoha.top:dao-api-app >------------------------
+[INFO] Building dao-api-app 1.0.0-SNAPSHOT                                [8/8]
+[INFO]   from dao-api-app\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[WARNING] Parameter 'propertiesEncoding' is unknown for plugin 'maven-resources-plugin:2.5:resources (default-resources)'
+[WARNING] Parameter 'propertiesEncoding' is unknown for plugin 'maven-resources-plugin:2.5:testResources (default-testResources)'
+[INFO] 
+[INFO] --- resources:2.5:resources (default-resources) @ dao-api-app ---
+[debug] execute contextualize
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] Copying 49 resources
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ dao-api-app ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- resources:2.5:testResources (default-testResources) @ dao-api-app ---
+[debug] execute contextualize
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory D:\self_study\javaѧϰ\agent����\dao-api\dao-api-app\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ dao-api-app ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- surefire:2.6:test (default-test) @ dao-api-app ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.4.2:jar (default-jar) @ dao-api-app ---
+[INFO] Building jar: D:\self_study\javaѧϰ\agent����\dao-api\dao-api-app\target\dao-api-app.jar
+[INFO] 
+[INFO] --- spring-boot:3.4.3:repackage (repackage) @ dao-api-app ---
+[INFO] Layout: JAR
+[INFO] Replacing main artifact D:\self_study\javaѧϰ\agent����\dao-api\dao-api-app\target\dao-api-app.jar with repackaged archive, adding nested dependencies in BOOT-INF/.
+[INFO] The original artifact has been renamed to D:\self_study\javaѧϰ\agent����\dao-api\dao-api-app\target\dao-api-app.jar.original
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary for dao-api 1.0.0-SNAPSHOT:
+[INFO] 
+[INFO] dao-api ............................................ SUCCESS [  0.004 s]
+[INFO] dao-api-types ...................................... SUCCESS [  1.245 s]
+[INFO] dao-api-api ........................................ SUCCESS [  0.187 s]
+[INFO] dao-api-domain ..................................... SUCCESS [  4.048 s]
+[INFO] dao-api-case ....................................... SUCCESS [  0.223 s]
+[INFO] dao-api-infrastructure ............................. SUCCESS [  0.349 s]
+[INFO] dao-api-trigger .................................... SUCCESS [  0.250 s]
+[INFO] dao-api-app ........................................ SUCCESS [  2.054 s]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  8.801 s
+[INFO] Finished at: 2026-11-24T15:22:35+08:00
+[INFO] ------------------------------------------------------------------------

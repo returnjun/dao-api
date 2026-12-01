@@ -36,7 +36,6 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
-        <google.adk.version>0.5.0</google.adk.version>
         <okhttp.version>4.12.0</okhttp.version>
     </properties>
 
@@ -118,18 +117,6 @@
                 <version>1.15</version>
             </dependency>
 
-            <!-- Google ADK -->
-            <dependency>
-                <groupId>com.google.adk</groupId>
-                <artifactId>google-adk</artifactId>
-                <version>${google.adk.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.google.adk</groupId>
-                <artifactId>google-adk-dev</artifactId>
-                <version>${google.adk.version}</version>
-            </dependency>
-
             <!-- OkHttp -->
             <dependency>
                 <groupId>com.squareup.okhttp3</groupId>
@@ -140,13 +127,6 @@
                 <groupId>com.squareup.okhttp3</groupId>
                 <artifactId>okhttp-sse</artifactId>
                 <version>${okhttp.version}</version>
-            </dependency>
-
-            <!-- RxJava (ADK dependency) -->
-            <dependency>
-                <groupId>io.reactivex.rxjava3</groupId>
-                <artifactId>rxjava</artifactId>
-                <version>3.1.8</version>
             </dependency>
 
             <!-- 工程模块 -->

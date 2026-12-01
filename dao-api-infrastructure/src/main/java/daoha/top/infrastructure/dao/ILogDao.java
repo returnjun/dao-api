@@ -3,6 +3,9 @@ package daoha.top.infrastructure.dao;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import daoha.top.infrastructure.dao.po.RequestLogPO;
+import daoha.top.domain.log.model.entity.LogStatsEntity;
+import daoha.top.domain.stats.model.valobj.RecentRequest;
+import daoha.top.domain.stats.model.valobj.ModelTestSample;
 
 import java.util.List;
 import java.util.Map;
@@ -34,7 +37,11 @@ public interface ILogDao {
 
     Map<String, Object> getLogStats();
 
-    Map<String, Object> getDashboardStats();
+    LogStatsEntity getDashboardStats();
+
+    List<RecentRequest> getRecentActivity(@Param("limit") int limit);
+
+    List<ModelTestSample> getLatestModelTests();
 
     /** 高级日志搜索 */
     List<RequestLogPO> searchLogs(@Param("offset") int offset,

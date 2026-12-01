@@ -1,104 +1,61 @@
 package daoha.top.trigger.http.admin;
 
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.bind.annotation.*;
 import daoha.top.api.response.Response;
+import daoha.top.trigger.auth.ConsoleSession;
 import daoha.top.types.enums.ResponseCode;
-
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import java.util.Map;
-import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.bind.annotation.*;
 
-/**
- * 登录控制器 — 提供 /api/v1/login 和 /api/v1/logout 接口
- *
- * @author daohaha
- */
-@Slf4j
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/v1")
 public class LoginController {
 
-    private static final String ADMIN_USER = "admin";
-    private static final String ADMIN_PASS = "admin";
-    private static final String COOKIE_NAME = "waliapi_admin_token";
-    private static final String TOKEN_VALUE = "admin-logged-in-" + UUID.randomUUID();
+    private final String adminUsername;
+    private final String adminPassword;
+
+    public LoginController(@Value("${daoapi.admin.username:admin}") String adminUsername,
+                           @Value("${daoapi.admin.password:}") String adminPassword) {
+        this.adminUsername = adminUsername;
+        this.adminPassword = adminPassword;
+    }
 
     @PostMapping("/login")
-    public Response<Map<String, Object>> login(@RequestBody Map<String, String> body,
-                                                HttpServletResponse response) {
-        String username = body.get("username");
+    public Response<Map<String, Object>> login(@RequestBody Map<String, String> body, HttpServletRequest request) {
         String password = body.get("password");
-
-        if (ADMIN_USER.equals(username) && ADMIN_PASS.equals(password)) {
-            Cookie cookie = new Cookie(COOKIE_NAME, TOKEN_VALUE);
-            cookie.setPath("/");
-            cookie.setHttpOnly(true);
-            cookie.setMaxAge(7 * 24 * 60 * 60); // 7天
-            response.addCookie(cookie);
-
-            log.info("管理员登录成功, username={}", username);
-            return Response.success(Map.of(
-                    "username", username,
-                    "role", "admin"
-            ));
+        if (!adminPassword.isBlank() && adminUsername.equals(body.get("username")) && password != null
+                && MessageDigest.isEqual(adminPassword.getBytes(StandardCharsets.UTF_8), password.getBytes(StandardCharsets.UTF_8))) {
+            ConsoleSession.ADMIN.start(request);
+            return identity(ConsoleSession.ADMIN);
         }
-
-        log.warn("登录失败, username={}", username);
         return Response.fail(ResponseCode.UNAUTHORIZED, "用户名或密码错误");
     }
 
+    @PostMapping("/auth/guest")
+    public Response<Map<String, Object>> guest(HttpServletRequest request) {
+        ConsoleSession.GUEST.start(request);
+        return identity(ConsoleSession.GUEST);
+    }
+
     @PostMapping("/logout")
-    public Response<Boolean> logout(HttpServletRequest request, HttpServletResponse response) {
-        Cookie[] cookies = request.getCookies();
-        if (cookies != null) {
-            for (Cookie cookie : cookies) {
-                if (COOKIE_NAME.equals(cookie.getName())) {
-                    cookie.setValue(null);
-                    cookie.setPath("/");
-                    cookie.setMaxAge(0);
-                    response.addCookie(cookie);
-                }
-            }
-        }
-        log.info("管理员登出成功");
+    public Response<Boolean> logout(HttpServletRequest request) {
+        ConsoleSession.clear(request);
         return Response.success(true);
     }
 
     @GetMapping("/auth/check")
     public Response<Map<String, Object>> checkAuth(HttpServletRequest request) {
-        Cookie[] cookies = request.getCookies();
-        if (cookies != null) {
-            for (Cookie cookie : cookies) {
-                if (COOKIE_NAME.equals(cookie.getName()) && TOKEN_VALUE.equals(cookie.getValue())) {
-                    return Response.success(Map.of(
-                            "username", "admin",
-                            "role", "admin",
-                            "authenticated", true
-                    ));
-                }
-            }
-        }
-        return Response.fail(ResponseCode.UNAUTHORIZED, "未登录");
+        ConsoleSession role = ConsoleSession.role(request);
+        return role == null ? Response.fail(ResponseCode.UNAUTHORIZED, "未登录") : identity(role);
     }
 
-    /**
-     * 静态方法：供 Filter 检查 cookie 是否合法
-     */
-    public static boolean isAuthenticated(HttpServletRequest request) {
-        Cookie[] cookies = request.getCookies();
-        if (cookies == null) return false;
-        for (Cookie cookie : cookies) {
-            if (COOKIE_NAME.equals(cookie.getName()) && TOKEN_VALUE.equals(cookie.getValue())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public static String getCookieName() {
-        return COOKIE_NAME;
+    private Response<Map<String, Object>> identity(ConsoleSession role) {
+        boolean admin = role == ConsoleSession.ADMIN;
+        return Response.success(Map.of("username", admin ? adminUsername : "游客",
+                "role", admin ? "admin" : "guest", "authenticated", true));
     }
 }

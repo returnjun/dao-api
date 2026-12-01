@@ -33,7 +33,7 @@ import java.util.stream.Collectors;
  * 关键业务规则：
  * <ul>
  *   <li>连通性测试结果持久化到 last_test_at/last_test_ok，供管理台展示健康度；</li>
- *   <li>数据面 sk-dao-api-* Key 缺省时自动生成，保证创建即鉴权可用；</li>
+ *   <li>新建网关密钥时，未提供的密钥值由服务端自动生成。</li>
  *   <li>导出统一掩码 Key、导入按掩码识别保留原值——导出文件可安全流转而
  *       不泄露真实凭证（掩码识别规则与导出格式强耦合，见 {@link #isMaskedKey}）。</li>
  * </ul>
@@ -156,7 +156,7 @@ public class ChannelServiceCase implements IChannelServiceCase {
                 .build();
     }
 
-    /** 列出数据面 API Key（sk-dao-api-*）。 */
+    /** 列出数据面 API Key。 */
     @Override
     public List<ApiKeyDTO> listApiKeys() {
         return channelRepository.getAllApiKeys().stream()
@@ -171,8 +171,7 @@ public class ChannelServiceCase implements IChannelServiceCase {
     }
 
     /**
-     * 创建数据面 API Key：id 缺省生成 UUID；key 缺省自动生成
-     * sk-dao-api- 前缀随机串（与鉴权过滤器的前缀约定一致）。
+     * 创建数据面 API Key，自动补全缺省的 ID 和密钥值。
      */
     @Override
     public ApiKeyDTO createApiKey(ApiKeyDTO dto) {
@@ -181,7 +180,7 @@ public class ChannelServiceCase implements IChannelServiceCase {
             entity.setId(UUID.randomUUID().toString());
         }
         if (entity.getKey() == null || entity.getKey().isEmpty()) {
-            entity.setKey("sk-dao-api-" + UUID.randomUUID().toString().replace("-", ""));
+            entity.setKey("sk-daoapi-" + UUID.randomUUID().toString().replace("-", ""));
         }
         ApiKeyEntity created = channelRepository.createApiKey(entity);
         return toApiKeyDTO(created);

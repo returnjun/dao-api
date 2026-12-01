@@ -3,6 +3,8 @@ package daoha.top.trigger.http;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.ErrorResponse;
 import daoha.top.api.response.Response;
 import daoha.top.types.enums.ResponseCode;
 import daoha.top.types.exception.AppException;
@@ -34,8 +36,12 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public Response<Void> handleException(Exception e) {
+    public ResponseEntity<?> handleException(Exception e) {
+        if (e instanceof ErrorResponse error) {
+            return ResponseEntity.status(error.getStatusCode()).body(error.getBody());
+        }
         log.error("未捕获异常", e);
-        return Response.fail(ResponseCode.UN_ERROR, e.getMessage());
+        return ResponseEntity.internalServerError()
+                .body(Response.fail(ResponseCode.UN_ERROR, "服务器内部错误"));
     }
 }

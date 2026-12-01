@@ -3,6 +3,8 @@ package daoha.top.trigger.filter;
 import jakarta.servlet.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import daoha.top.trigger.auth.ConsoleAccess;
+import daoha.top.trigger.auth.ConsoleSession;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -20,7 +22,7 @@ import java.util.Set;
  * 网关数据面 API Key 鉴权过滤器（401/403/429 状态机）。
  * <p>
  * DDD 角色与产出：trigger 为适配层，本过滤器位于 HTTP 入口最前方（@Order(1)），
- * 在请求进入 GatewayController 之前完成 sk-dao-api-* 数据面凭证的真实校验，并
+ * 在请求进入 GatewayController 之前按已保存的完整密钥校验数据面凭证，并
  * 把通过校验的 Key 实体挂到 request attribute 上，供应用层（ProxyServiceCase）
  * 继续做模型/渠道授权域与配额累计。
  * <p>
@@ -65,12 +67,10 @@ public class ApiKeyAuthFilter implements Filter {
             "/v1/models/"
     );
 
-    // 完全免鉴权路径：健康检查、管理面（管理面有自己的会话/部署边界）、MCP（独立 Token 域）
+    // 完全免鉴权路径：健康检查、管理面（管理面有自己的会话/部署边界）
     private static final Set<String> WHITELIST = Set.of(
             "/health",
-            "/api/v1/",
-            "/mcp",
-            "/mcp/sse"
+            "/api/v1/"
     );
 
     private static final String ACCESSIBLE_MODELS_PATH = "/v1/models/accessible";
@@ -121,6 +121,10 @@ public class ApiKeyAuthFilter implements Filter {
         }
 
         // Extract API key
+        if (ConsoleSession.role(httpRequest) == ConsoleSession.GUEST) {
+            ConsoleAccess.deny(httpResponse, ConsoleSession.GUEST);
+            return;
+        }
         String apiKey = extractApiKey(httpRequest);
         if (apiKey == null || apiKey.isEmpty()) {
             log.warn("Missing API key for path: {}", path);

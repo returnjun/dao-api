@@ -5,6 +5,7 @@ import org.springframework.stereotype.Repository;
 import daoha.top.domain.log.adapter.repository.ILogRepository;
 import daoha.top.domain.log.model.entity.LogStatsEntity;
 import daoha.top.domain.log.model.entity.RequestLogEntity;
+import daoha.top.domain.stats.adapter.repository.IStatsRepository;
 import daoha.top.infrastructure.dao.ILogDao;
 import daoha.top.infrastructure.dao.po.RequestLogPO;
 
@@ -20,9 +21,11 @@ import java.util.stream.Collectors;
 public class LogRepository implements ILogRepository {
 
     private final ILogDao logDao;
+    private final IStatsRepository statsRepository;
 
-    public LogRepository(ILogDao logDao) {
+    public LogRepository(ILogDao logDao, IStatsRepository statsRepository) {
         this.logDao = logDao;
+        this.statsRepository = statsRepository;
     }
 
     @Override
@@ -58,8 +61,7 @@ public class LogRepository implements ILogRepository {
 
     @Override
     public LogStatsEntity getDashboardStats() {
-        Map<String, Object> stats = logDao.getDashboardStats();
-        return mapToStats(stats);
+        return statsRepository.getDashboardStats();
     }
 
     @Override

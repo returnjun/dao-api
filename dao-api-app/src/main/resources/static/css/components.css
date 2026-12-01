@@ -1,26 +1,24 @@
 /* ===== Page header ===== */
 .page-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
-.page-title{font-size:28px;line-height:1.1;font-weight:700;letter-spacing:-.02em}
+.page-title{font-size:clamp(26px,2.3vw,34px);line-height:1.2;font-weight:670;letter-spacing:-.045em}
 .page-subtitle{margin-top:6px;color:var(--muted-foreground);font-size:14px}
 .page-header-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 
 /* ===== Surface 卡片 ===== */
-.surface{border:1px solid rgba(15,23,42,.06);background:var(--card-soft);box-shadow:var(--shadow-lg);border-radius:var(--rs-2xl)}
+.surface{border:1px solid var(--border);background:var(--card-soft);box-shadow:var(--shadow);border-radius:var(--rs-2xl)}
 .surface-soft{border:1px solid var(--border);background:var(--slate-l);border-radius:var(--rs-xl)}
 .card{background:var(--card-soft);border:1px solid var(--border);border-radius:var(--rs-2xl);box-shadow:var(--shadow-lg);transition:var(--ease)}
 .card-body{padding:24px}
-.data-card{border-radius:var(--rs-2xl);padding:20px}
+.data-card{border-radius:var(--rs-lg);padding:20px}
 
 /* ===== Buttons ===== */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border-radius:var(--rs-lg);font-size:14px;font-weight:600;transition:var(--ease);white-space:nowrap;border:1px solid transparent;line-height:1.4}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 16px;border-radius:var(--rs-full);font-size:14px;font-weight:560;transition:var(--ease);white-space:nowrap;border:1px solid transparent;line-height:1.4}
 .btn svg{width:16px;height:16px;flex-shrink:0}
 .btn:active{transform:translateY(1px)}
-.btn-primary{border:1px solid rgba(47,111,237,.16);background:linear-gradient(180deg,#3478f6 0%,#2f6fed 100%);color:#fff;box-shadow:var(--shadow-primary)}
-.btn-primary:hover{background:linear-gradient(180deg,#2f6fed 0%,#285fd0 100%);transform:translateY(-1px)}
-.btn-secondary{border:1px solid var(--border);background:rgba(255,255,255,.8);color:var(--foreground);font-weight:500}
-.btn-secondary:hover{background:#fff;box-shadow:var(--shadow-md)}
-[data-theme="dark"] .btn-secondary{background:var(--card)}
-[data-theme="dark"] .btn-secondary:hover{background:var(--muted)}
+.btn-primary{border-color:var(--button-bg);background:var(--button-bg);color:#fff;box-shadow:var(--shadow-primary)}
+.btn-primary:hover{background:var(--button-hover);border-color:var(--button-hover)}
+.btn-secondary{border-color:var(--border-strong);background:var(--card);color:var(--foreground)}
+.btn-secondary:hover{background:var(--slate-l);border-color:var(--primary)}
 .btn-ghost{background:transparent;color:var(--muted-foreground);border:1px solid var(--border);font-weight:500}
 .btn-ghost:hover{background:var(--card);color:var(--foreground)}
 .btn-danger{background:var(--destructive-l);color:var(--destructive);border:1px solid rgba(220,76,100,.2)}
@@ -78,11 +76,10 @@
 .switch.on .switch-knob{transform:translateX(18px)}
 
 /* ===== Inputs ===== */
-.input{padding:10px 13px;border:1px solid var(--border);border-radius:var(--rs);font-size:14px;width:100%;background:#fff;color:#16202b;transition:var(--ease)}
-[data-theme="dark"] .input{background:var(--card);color:var(--foreground)}
+.input{padding:10px 13px;border:1px solid var(--border-strong);border-radius:var(--rs);font-size:14px;width:100%;background:var(--card);color:var(--foreground);transition:var(--ease)}
 .input::placeholder{color:#8a98ab}
 .input:hover:not(:focus){border-color:var(--border-strong)}
-.input:focus{border-color:rgba(47,111,237,.55);box-shadow:0 0 0 3px rgba(47,111,237,.12)}
+.input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-ll)}
 .input-group{margin-bottom:16px}
 .input-label{display:block;font-size:13px;font-weight:600;color:var(--foreground);margin-bottom:7px}
 .input-hint{font-size:12px;color:var(--muted-foreground);margin-top:5px}

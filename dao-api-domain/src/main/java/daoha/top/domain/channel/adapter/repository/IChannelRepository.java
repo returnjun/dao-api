@@ -18,6 +18,10 @@ public interface IChannelRepository {
     ChannelEntity getChannel(String id);
     /** 仅返回启用状态（status=1）的渠道，是路由计划候选池的来源 */
     List<ChannelEntity> getEnabledChannels();
+    /** 枚举模型时只需渠道 ID、模型名与别名。 */
+    default List<ChannelEntity> getEnabledModelConfigurations() {
+        return getEnabledChannels();
+    }
     ChannelEntity createChannel(ChannelEntity channel);
     boolean updateChannel(ChannelEntity channel);
     boolean deleteChannel(String id);

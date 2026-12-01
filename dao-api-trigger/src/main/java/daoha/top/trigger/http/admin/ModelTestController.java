@@ -3,7 +3,6 @@ package daoha.top.trigger.http.admin;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.CacheControl;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -11,7 +10,6 @@ import daoha.top.api.dto.ModelTestChannelDTO;
 import daoha.top.api.dto.TestModelResultDTO;
 import daoha.top.api.response.Response;
 import daoha.top.cases.gateway.IProxyService;
-import daoha.top.types.enums.ResponseCode;
 
 import java.util.List;
 import java.util.Map;
@@ -34,10 +32,7 @@ public class ModelTestController {
     }
 
     @GetMapping("/channels")
-    public ResponseEntity<Response<List<ModelTestChannelDTO>>> listChannels(HttpServletRequest request) {
-        if (!LoginController.isAuthenticated(request)) {
-            return unauthorized();
-        }
+    public ResponseEntity<Response<List<ModelTestChannelDTO>>> listChannels() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(Response.success(proxyService.listModelTestChannels()));
     }
@@ -55,16 +50,10 @@ public class ModelTestController {
 
     private Object runTest(String channelId, Map<String, Object> body,
                            HttpServletRequest request, HttpServletResponse response) {
-        if (!LoginController.isAuthenticated(request)) {
-            return unauthorized();
-        }
         Object result = channelId != null
                 ? proxyService.testChannelModel(channelId, body, request, response)
                 : proxyService.testModel(body, null, request, response);
         return result instanceof TestModelResultDTO testResult ? Response.success(testResult) : result;
     }
 
-    private <T> ResponseEntity<Response<T>> unauthorized() {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Response.fail(ResponseCode.UNAUTHORIZED));
-    }
 }

@@ -1,0 +1,14 @@
+{
+  "code": "0000",
+  "info": "成功",
+  "data": {
+    "totalRequests": 328,
+    "totalTokens": 146868,
+    "totalErrors": 67,
+    "avgDurationMs": 9559.8476,
+    "activeChannels": 2,
+    "activeApiKeys": 2,
+    "healthScore": 79,
+    "healthBadge": "good"
+  }
+}

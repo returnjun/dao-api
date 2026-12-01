@@ -1,0 +1,92 @@
+[
+  {
+    "path": "/api/v1/dashboard",
+    "status": 200,
+    "expected": 200,
+    "passed": true
+  },
+  {
+    "path": "/api/v1/channels",
+    "status": 200,
+    "expected": 200,
+    "passed": true
+  },
+  {
+    "path": "/api/v1/api-keys",
+    "status": 200,
+    "expected": 200,
+    "passed": true
+  },
+  {
+    "path": "/api/v1/logs",
+    "status": 200,
+    "expected": 200,
+    "passed": true
+  },
+  {
+    "path": "/api/v1/security/rules/builtin",
+    "status": 200,
+    "expected": 200,
+    "passed": true
+  },
+  {
+    "path": "/api/v1/agents",
+    "status": 404,
+    "expected": 404,
+    "passed": true
+  },
+  {
+    "path": "/api/v1/kb",
+    "status": 404,
+    "expected": 404,
+    "passed": true
+  },
+  {
+    "path": "/api/v1/wiki/projects",
+    "status": 404,
+    "expected": 404,
+    "passed": true
+  },
+  {
+    "path": "/mcp",
+    "status": 404,
+    "expected": 404,
+    "passed": true
+  },
+  {
+    "path": "/js/pages/agents.js",
+    "status": 404,
+    "expected": 404,
+    "passed": true
+  },
+  {
+    "path": "/js/pages/knowledge.js",
+    "status": 404,
+    "expected": 404,
+    "passed": true
+  },
+  {
+    "path": "/js/pages/wiki.js",
+    "status": 404,
+    "expected": 404,
+    "passed": true
+  },
+  {
+    "path": "/favicon.svg",
+    "status": 200,
+    "expected": 200,
+    "passed": true
+  },
+  {
+    "path": "/unknown-route",
+    "status": 404,
+    "expected": 404,
+    "passed": true
+  },
+  {
+    "path": "dashboard without login",
+    "status": 401,
+    "expected": 401,
+    "passed": true
+  }
+]

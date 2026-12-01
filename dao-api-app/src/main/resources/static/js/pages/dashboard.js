@@ -1,174 +1,207 @@
-function pgDashboard(){
-  const d=state.data.dashboard||{};
-  const logs=state.data.logs||[];
-  const channels=state.data.channels||[];
-  const apiKeys=state.data.apiKeys||[];
-  const availability=channels.length>0?Math.round(channels.filter(c=>c.status===1).length/channels.length*100):100;
-  const errRate=d.totalRequests?((d.totalErrors/d.totalRequests*100).toFixed(1)):'0';
+const numberFormat = new Intl.NumberFormat('zh-CN');
+const clockFormat = new Intl.DateTimeFormat('zh-CN', {hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false});
+const dayFormat = new Intl.DateTimeFormat('zh-CN', {year:'numeric', month:'long', day:'numeric', weekday:'long'});
 
-  const metrics=[
-    {label:'总请求数',value:fmtNum(d.totalRequests??0),icon:I.requests,tone:'var(--tone-blue)',fg:'var(--tone-blue-fg)'},
-    {label:'总 Token',value:fmtNum(d.totalTokens??0),icon:I.tokens,tone:'var(--tone-amber)',fg:'var(--tone-amber-fg)'},
-    {label:'活跃渠道',value:(d.activeChannels??0)+'/'+channels.length,icon:I.channels,tone:'var(--tone-emerald)',fg:'var(--tone-emerald-fg)'},
-    {label:'活跃密钥',value:d.activeApiKeys??0,icon:I.keys,tone:'var(--tone-indigo)',fg:'var(--tone-indigo-fg)'},
-    {label:'平均延迟',value:Math.round(d.avgDurationMs||0)+'ms',icon:I.active,tone:'var(--tone-violet)',fg:'var(--tone-violet-fg)'},
-    {label:'错误次数',value:d.totalErrors??0,icon:I.test,tone:'var(--tone-rose)',fg:'var(--tone-rose-fg)'},
-    {label:'健康分',value:d.healthScore??100,icon:I.security,tone:'var(--tone-cyan)',fg:'var(--tone-cyan-fg)'},
-    {label:'健康等级',value:d.healthBadge||'excellent',icon:I.dashboard,tone:'var(--tone-teal)',fg:'var(--tone-teal-fg)'},
-  ];
-
-  const quickActions=[
-    {title:'新建渠道',icon:I.plus,page:'channels'},
-    {title:'管理密钥',icon:I.keys,page:'apikeys'},
-    {title:'Agent 管理',icon:I.agents,page:'agents'},
-    {title:'接入示例',icon:I.usage,page:'usage'},
-    {title:'审计日志',icon:I.logs,page:'logs'},
-    {title:'安全设置',icon:I.security,page:'security'},
-  ];
-
-  return`<div class="page-shell">
-  <section class="surface" style="border-radius:var(--rs-2xl);padding:28px;margin-bottom:16px">
-    <div style="display:flex;flex-direction:column;gap:20px">
-      <div style="max-width:680px">
-        <div class="welcome-badge">${I.dashboard} 控制台首页</div>
-        <div style="margin-top:16px;display:flex;align-items:center;gap:10px">
-          <h1 style="font-size:30px;font-weight:700;letter-spacing:-.03em;color:var(--foreground)">欢迎使用 WaLiAPI</h1>
-        </div>
-        <p style="margin-top:10px;font-size:14px;line-height:1.7;color:var(--muted-foreground)">在一个统一入口中管理上游模型渠道、下游密钥、请求统计与故障切换，让本地 LLM 网关更稳定、更清晰、更易运维。</p>
-        <div style="margin-top:18px;display:flex;flex-wrap:wrap;gap:8px">
-          ${quickActions.map(a=>`<button class="pill-btn" onclick="switchTab('${a.page}')">${a.icon}${a.title}</button>`).join('')}
-        </div>
-      </div>
-      <div style="display:flex;gap:12px;flex-wrap:wrap">
-        <div class="health-mini" style="border-color:${availability>=80?'rgba(16,185,129,.2)':availability>=50?'rgba(245,158,11,.2)':'rgba(244,63,94,.2)'};background:${availability>=80?'var(--tone-emerald)':availability>=50?'var(--tone-amber)':'var(--tone-rose)'}">
-          ${I.security}
-          <div>
-            <div style="font-size:12px;color:var(--muted-foreground)">服务可用率</div>
-            <div style="font-size:18px;font-weight:700;color:${availability>=80?'var(--tone-emerald-fg)':availability>=50?'var(--tone-amber-fg)':'var(--tone-rose-fg)'}">${availability}%</div>
-          </div>
-        </div>
-        <div class="health-mini">
-          ${I.tokens}
-          <div>
-            <div style="font-size:12px;color:var(--muted-foreground)">错误率</div>
-            <div style="font-size:18px;font-weight:700;color:${parseFloat(errRate)>5?'var(--destructive)':'var(--foreground)'}">${errRate}%</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <div class="grid grid-8" style="margin-bottom:16px">
-    ${metrics.map(m=>`<div class="surface data-card">
-      <div class="stat-icon" style="background:${m.tone};color:${m.fg}">${m.icon}</div>
-      <div class="stat-value">${esc(String(m.value))}</div>
-      <div class="stat-label">${m.label}</div>
-    </div>`).join('')}
-  </div>
-
-  <div class="grid grid-2" style="margin-bottom:16px">
-    <div class="surface" style="padding:24px">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
-        <div>
-          <h2 style="font-size:18px;font-weight:700;color:var(--foreground)">系统健康度</h2>
-          <p style="font-size:13px;color:var(--muted-foreground);margin-top:2px">综合服务运行状态评估</p>
-        </div>
-        <span class="badge ${healthBadgeClass(d.healthBadge)}">${esc(d.healthBadge||'excellent')}</span>
-      </div>
-      <div style="display:flex;align-items:center;gap:16px">
-        <div style="flex:1;height:12px;background:var(--slate-l);border-radius:var(--rs-full);overflow:hidden"><div style="height:100%;width:${d.healthScore??100}%;background:${healthFill(d.healthScore??100)};border-radius:var(--rs-full);transition:width .6s ease"></div></div>
-        <div style="font-size:26px;font-weight:700;min-width:48px;text-align:right">${d.healthScore??100}</div>
-      </div>
-      <div style="display:flex;justify-content:space-between;margin-top:16px;font-size:13px;color:var(--muted-foreground)">
-        <span>平均耗时 <strong style="color:var(--foreground);font-weight:600">${Math.round(d.avgDurationMs||0)}ms</strong></span>
-        <span>错误 <strong style="color:var(--foreground);font-weight:600">${d.totalErrors??0}</strong> 次</span>
-      </div>
-    </div>
-    <div class="surface" style="padding:24px">
-      <h2 style="font-size:18px;font-weight:700;color:var(--foreground);margin-bottom:16px">最近请求时间分布</h2>
-      ${trendChart(logs)}
-    </div>
-  </div>
-
-  <div class="grid grid-2" style="margin-bottom:16px">
-    <div class="surface" style="padding:24px">
-      <h2 style="font-size:18px;font-weight:700;color:var(--foreground);margin-bottom:14px">渠道调用分布</h2>
-      ${channelDist(channels,logs)}
-    </div>
-    <div class="surface" style="padding:24px">
-      <h2 style="font-size:18px;font-weight:700;color:var(--foreground);margin-bottom:14px">最近请求</h2>
-      ${recentRequests(logs)}
-    </div>
-  </div>
-
-  <section class="surface" style="padding:24px">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
-      <div>
-        <h2 style="font-size:18px;font-weight:700;color:var(--foreground)">运维建议</h2>
-        <p style="font-size:13px;color:var(--muted-foreground);margin-top:2px">根据当前系统状态给出的运维参考</p>
-      </div>
-    </div>
-    <div class="grid grid-4">
-      <div class="op-card"><div class="op-card-title">${I.channels}<span>渠道健康度</span></div><p class="op-card-desc">${availability>=80?'当前渠道运行正常，各线路可用。':availability>=50?'部分渠道不可用，建议检查并启用备用线路。':'活跃渠道较少，请前往渠道页测试并启用。'}</p></div>
-      <div class="op-card"><div class="op-card-title">${I.keys}<span>密钥配额</span></div><p class="op-card-desc">${apiKeys.length>0?'共 '+apiKeys.length+' 个密钥，定期检查配额使用情况。':'尚未创建密钥，请前往 API 密钥页创建。'}</p></div>
-      <div class="op-card"><div class="op-card-title">${I.active}<span>性能监控</span></div><p class="op-card-desc">${(d.avgDurationMs||0)<2000?'平均延迟 '+Math.round(d.avgDurationMs||0)+'ms，响应正常。':'平均延迟较高，建议查看日志排查慢请求。'}</p></div>
-      <div class="op-card"><div class="op-card-title">${I.security}<span>安全审计</span></div><p class="op-card-desc">${(state.data.security?.findings?.length||0)>0?'发现 '+(state.data.security.findings.length)+' 条安全记录，请前往安全审计查看。':'当前无安全风险记录，系统运行安全。'}</p></div>
-    </div>
-  </section>
-  </div>`;
+function metricNumber(value) {
+  return numberFormat.format(value);
 }
 
-function healthBadgeClass(b){
-  if(b==='excellent')return'badge-green';
-  if(b==='good')return'badge-blue';
-  if(b==='warning')return'badge-amber';
-  return'badge-red';
-}
-function healthFill(s){if(s>=90)return'linear-gradient(90deg,#22c55e,#10b981)';if(s>=70)return'linear-gradient(90deg,#f59e0b,#fbbf24)';return'linear-gradient(90deg,#ef4444,#f87171)'}
-
-function trendChart(logs){
-  if(!logs.length)return emptyState('暂无数据','请求后将展示趋势');
-  const hours={};
-  const now=new Date();
-  for(let i=11;i>=0;i--){const h=new Date(now-i*3600*1000);const k=h.getHours()+':00';hours[k]=0}
-  logs.forEach(l=>{try{const t=new Date(l.createdAt);const diff=(now-t)/3600000;if(diff<12){const k=t.getHours()+':00';if(k in hours)hours[k]++}}catch(e){}});
-  const max=Math.max(...Object.values(hours),1);
-  const peakHour=Object.entries(hours).sort((a,b)=>b[1]-a[1])[0]?.[0];
-  return`<div class="dash-trend">${Object.entries(hours).map(([h,n])=>`<div class="dash-trend-bar${h===peakHour&&n>0?' peak':''}" style="height:${n/max*100}%" title="${h}: ${n}次"></div>`).join('')}</div>
-  <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:11px;color:var(--muted-foreground)"><span>12h 前</span><span>现在</span></div>`;
+function durationParts(ms) {
+  if (ms == null) return ['—', ''];
+  return ms >= 1000 ? [Number((ms / 1000).toFixed(2)).toString(), 's'] : [metricNumber(Math.round(ms)), 'ms'];
 }
 
-function channelDist(channels,logs){
-  if(!channels.length&&!logs.length)return emptyState('暂无渠道','添加渠道后查看分布');
-  const byName={};
-  logs.forEach(l=>{const n=l.channelName||'未知';byName[n]=(byName[n]||0)+1});
-  const entries=Object.entries(byName);
-  if(!entries.length){
-    const byType={};channels.forEach(c=>{byType[c.type]=(byType[c.type]||0)+1});
-    const total=channels.length||1;
-    const colors=['#2f6fed','#10b981','#f59e0b','#7c3aed','#f43f5e','#06b6d4'];
-    return Object.entries(byType).map(([t,n],i)=>`<div class="dist-row"><span class="dist-dot" style="background:${colors[i%colors.length]}"></span><span style="flex:1">${esc(t)}</span><div class="dist-bar-wrap"><div class="dist-bar-fill" style="width:${n/total*100}%;background:${colors[i%colors.length]}"></div></div><span class="dist-count">${n}</span></div>`).join('')||emptyState('暂无数据','');
+function durationText(ms) {
+  return durationParts(ms).join(' ').trim();
+}
+
+function requestTime(timestamp) {
+  const time = new Date(String(timestamp).replace(' ', 'T'));
+  return Number.isNaN(time.getTime()) ? '—' : clockFormat.format(time);
+}
+
+function asPercent(count, total) {
+  return total ? Number((count * 100 / total).toFixed(1)) + '%' : '—';
+}
+
+function overviewHeader() {
+  const {loading, updatedAt} = state.overview;
+  const updated = updatedAt ? '更新于 ' + clockFormat.format(updatedAt) : '';
+  return `<header class="overview-header">
+    <div><h1>网关概览</h1><p>${dayFormat.format(new Date())}${updated ? '<span class="updated-time">' + updated + '</span>' : ''}</p></div>
+    <div class="overview-actions">
+      <button type="button" class="btn btn-secondary" onclick="loadDashboard()" ${loading ? 'disabled' : ''}>${I.refresh}${loading ? '正在刷新' : '刷新'}</button>
+      <button type="button" class="btn btn-primary" onclick="switchTab('channels'); showChannelModal()">${I.plus}添加渠道</button>
+    </div>
+  </header>`;
+}
+
+function kpiCard(label, value, unit, note, icon, featured = false) {
+  return `<article class="kpi-card${featured ? ' kpi-featured contours' : ''}">
+    <div class="kpi-top"><h2>${label}</h2><span class="kpi-icon" aria-hidden="true">${icon}</span></div>
+    <p class="kpi-value">${value}${unit ? `<small>${unit}</small>` : ''}</p>
+    <p class="kpi-note"><i aria-hidden="true"></i>${note}</p>
+  </article>`;
+}
+
+function overviewMetrics(data) {
+  const durations = data.recentRequests.map(row => row.durationMs).filter(Number.isFinite).sort((a,b) => a-b);
+  const p95 = durations.length ? durations[Math.ceil(durations.length * .95) - 1] : null;
+  const [duration, unit] = durationParts(data.timedRequests ? data.avgDurationMs : null);
+  const tokenUnit = data.totalTokens >= 10000 ? '万' : '';
+  const tokens = tokenUnit ? Number((data.totalTokens / 10000).toFixed(2)) : data.totalTokens;
+  const tokenAverage = data.totalRequests ? metricNumber(Math.round(data.totalTokens / data.totalRequests)) : '—';
+  return `<section class="overview-metrics" aria-label="累计指标">
+    ${kpiCard('累计请求', metricNumber(data.totalRequests), '', '已调用 ' + metricNumber(data.modelCount) + ' 个模型', I.requests, true)}
+    ${kpiCard('Token 用量', metricNumber(tokens), tokenUnit, '平均 ' + tokenAverage + ' Token / 请求', I.layers)}
+    ${kpiCard('平均响应耗时', duration, unit, 'P95 ' + durationText(p95) + ' · 近 ' + durations.length + ' 次计时', I.clock)}
+    ${kpiCard('启用渠道', metricNumber(data.activeChannels), '/ ' + metricNumber(data.totalChannels), '已启用 ' + metricNumber(data.activeApiKeys) + ' 把密钥', I.route)}
+  </section>`;
+}
+
+function activityPoints() {
+  return state.data.dashboard.recentRequests.slice(0, 7).reverse();
+}
+
+function pointValue(row, measure) {
+  if (measure === 'durationMs') return durationText(row.durationMs);
+  return row.totalTokens == null ? '—' : metricNumber(row.totalTokens) + ' Token';
+}
+
+function pointDetail(row, measure) {
+  return `<span class="point-time">${requestTime(row.createdAt)}</span><span class="point-model">${esc(row.model || '未记录模型')}</span><strong>${pointValue(row, measure)}</strong>`;
+}
+
+function renderActivity() {
+  const points = activityPoints();
+  const measure = state.overview.measure;
+  const durations = measure === 'durationMs';
+  const values = points.map(row => row[measure]).filter(Number.isFinite);
+  const max = values.length ? Math.max(...values) : 0;
+  const scale = value => durations ? durationText(value) : metricNumber(Math.round(value));
+  const graph = values.length ? `<div class="chart-area">
+    <div class="chart-y" aria-hidden="true"><span>${scale(max)}</span><span>${max > 1 ? scale(max / 2) : ''}</span><span>0</span></div>
+    <div class="chart-bars" role="group" aria-label="按入库时间排列的请求">
+      ${points.map((row, i) => {
+        const value = row[measure];
+        const height = max && value != null ? 100 * value / max : 0;
+        const selected = i === points.length - 1;
+        const label = (row.model || '未记录模型') + ' · ' + requestTime(row.createdAt) + ' · ' + pointValue(row, measure);
+        return `<button class="chart-column" type="button" data-point="${i}" aria-pressed="${selected}" aria-label="${esc(label)}" title="${esc(label)}">
+          <span class="bar-track"><span class="bar-fill" style="height:${height}%"></span></span>
+        </button>`;
+      }).join('')}
+    </div>
+    <div class="chart-x"><span>${requestTime(points[0].createdAt)}</span><span>${requestTime(points[points.length - 1].createdAt)}</span></div>
+  </div><div class="point-detail" aria-live="polite">${pointDetail(points[points.length - 1], measure)}</div>`
+    : '<p class="panel-empty">暂无' + (durations ? '耗时' : 'Token') + '记录</p>';
+  return `<div class="panel-head"><div><h2>请求分析</h2><p>最近 ${points.length} 次入库请求</p></div>
+    <div class="measure-tabs" role="group" aria-label="图表指标">
+      <button type="button" data-measure="durationMs" aria-pressed="${durations}">耗时</button>
+      <button type="button" data-measure="totalTokens" aria-pressed="${!durations}">Token</button>
+    </div></div>${graph}`;
+}
+
+function selectActivityPoint(button) {
+  const panel = button.closest('.activity-panel');
+  const point = activityPoints()[Number(button.dataset.point)];
+  if (!point) return;
+  for (const column of panel.querySelectorAll('[data-point]')) column.setAttribute('aria-pressed', String(column === button));
+  panel.querySelector('.point-detail').innerHTML = pointDetail(point, state.overview.measure);
+}
+
+function initActivityChart() {
+  const page = document.querySelector('[data-page="dashboard"]');
+  page.addEventListener('click', event => {
+    const tab = event.target.closest('[data-measure]');
+    if (tab && tab.dataset.measure !== state.overview.measure) {
+      state.overview.measure = tab.dataset.measure;
+      const panel = tab.closest('.activity-panel');
+      panel.innerHTML = renderActivity();
+      panel.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+    }
+    const point = event.target.closest('[data-point]');
+    if (point) selectActivityPoint(point);
+  });
+  page.addEventListener('focusin', event => {
+    if (event.target.matches('[data-point]')) selectActivityPoint(event.target);
+  });
+}
+
+function successPanel(data) {
+  const ratio = data.totalRequests ? data.successfulRequests / data.totalRequests : 0;
+  return `<article class="board-panel success-panel">
+    <div class="panel-head"><div><h2>请求成功率</h2><p>累计 HTTP 2xx 占比</p></div></div>
+    <div class="gauge"><div class="gauge-arc" style="--sweep:${ratio * 180}deg" aria-hidden="true"></div>
+      <strong>${asPercent(data.successfulRequests, data.totalRequests)}</strong></div>
+    <dl class="outcomes"><div><dt><i class="success-swatch"></i>成功</dt><dd>${metricNumber(data.successfulRequests)}</dd></div>
+      <div><dt><i class="rest-swatch"></i>其他</dt><dd>${metricNumber(data.totalRequests - data.successfulRequests)}</dd></div></dl>
+  </article>`;
+}
+
+function rankingPanel(sample) {
+  const counts = new Map();
+  for (const row of sample) {
+    const name = row.model || '未记录模型';
+    counts.set(name, (counts.get(name) || 0) + 1);
   }
-  const total=logs.length;
-  const colors=['#2f6fed','#10b981','#f59e0b','#7c3aed','#f43f5e','#06b6d4','#ec4899'];
-  return entries.sort((a,b)=>b[1]-a[1]).map(([t,n],i)=>`<div class="dist-row"><span class="dist-dot" style="background:${colors[i%colors.length]}"></span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t)}</span><div class="dist-bar-wrap"><div class="dist-bar-fill" style="width:${n/total*100}%;background:${colors[i%colors.length]}"></div></div><span class="dist-count">${n}</span></div>`).join('');
+  const sorted = Array.from(counts).sort(([a, countA], [b, countB]) => countB - countA || a.localeCompare(b));
+  return `<article class="board-panel rank-panel">
+    <div class="panel-head"><div><h2>模型调用排行</h2><p>最近 ${sample.length} 次入库请求</p></div></div>
+    ${sample.length ? `<ol class="model-ranking">${sorted.slice(0, 4).map(([name, count], index) => `<li>
+      <span class="rank-number">${String(index + 1).padStart(2, '0')}</span>
+      <div class="rank-model"><span title="${esc(name)}">${esc(name)}</span><span class="rank-track"><i style="width:${count * 100 / sample.length}%"></i></span></div>
+      <strong>${count} <small>次</small></strong></li>`).join('')}</ol>` : '<p class="panel-empty">暂无模型调用</p>'}
+  </article>`;
 }
 
-function recentRequests(logs){
-  const list=(logs||[]).slice(0,8);
-  if(!list.length)return emptyState('暂无请求记录','请求后将在此展示');
-  return`<div style="display:flex;flex-direction:column;gap:2px">${list.map(l=>`<div class="recent-item">
-    <span class="recent-time">${fmtTime(l.createdAt)}</span>
-    <span class="recent-model">${esc(l.model||'-')}</span>
-    ${codeBadge(l.statusCode)}
-    <span class="recent-dur">${(l.durationMs||0)+'ms'}</span>
-  </div>`).join('')}</div>`;
+function recentPanel(sample) {
+  const rows = sample.slice(0, 4);
+  return `<article class="board-panel recent-panel">
+    <div class="panel-head"><h2>最近请求</h2><button type="button" class="text-action" onclick="switchTab('logs')">全部日志 ${I.arrow}</button></div>
+    ${rows.length ? `<div class="table-wrap"><table class="activity-table"><thead><tr><th>模型</th><th>渠道</th><th>状态</th><th>耗时</th><th>时间</th></tr></thead>
+      <tbody>${rows.map(row => `<tr><td><span class="table-model" title="${esc(row.model)}">${esc(row.model || '—')}</span></td>
+        <td><span class="table-channel" title="${esc(row.channelName)}">${esc(row.channelName || '—')}</span></td>
+        <td>${codeBadge(row.statusCode)}</td><td>${durationText(row.durationMs)}</td><td>${requestTime(row.createdAt)}</td></tr>`).join('')}</tbody>
+    </table></div>` : '<p class="panel-empty">暂无请求记录</p>'}
+  </article>`;
 }
 
-async function loadDashboard(){
-  const r=await api('/dashboard');if(r.code==='0000')state.data.dashboard=r.data;
-  const rl=await api('/logs?limit=50');if(rl.code==='0000')state.data.logs=rl.data||[];
-  const rc=await api('/channels');if(rc.code==='0000')state.data.channels=rc.data||[];
-  const rk=await api('/api-keys');if(rk.code==='0000')state.data.apiKeys=rk.data||[];
+function streamPanel(data) {
+  const percent = asPercent(data.streamRequests, data.totalRequests);
+  return `<article class="board-panel stream-panel contours">
+    <div class="panel-head"><div><h2>流式调用</h2><p>占全部请求</p></div><span class="stream-icon">${I.requests}</span></div>
+    <strong class="stream-value">${percent}</strong>
+    <p class="stream-note">${metricNumber(data.streamRequests)} 次流式请求</p>
+    <button type="button" class="stream-link" onclick="switchTab('usage')">查看接入示例 ${I.arrow}</button>
+  </article>`;
+}
+
+function pgDashboard() {
+  const data = state.data.dashboard;
+  const {loading, error} = state.overview;
+  const message = error ? `<div class="dashboard-alert" role="alert">${data ? '刷新失败，当前显示上次的数据。' : '无法读取网关统计。'} ${esc(error)}</div>` : '';
+  const content = data ? `${overviewMetrics(data)}<div class="board-grid">
+    <article class="board-panel activity-panel">${renderActivity()}</article>${successPanel(data)}${rankingPanel(data.recentRequests)}
+    ${recentPanel(data.recentRequests)}${streamPanel(data)}</div>`
+    : loading ? '<div class="dashboard-loading" role="status"><span class="loading"></span> 正在读取网关统计…</div>' : '';
+  return `<div class="page-shell overview" aria-busy="${loading}">${overviewHeader()}${message}${content}</div>`;
+}
+
+async function loadDashboard() {
+  const view = state.overview;
+  const revision = ++view.revision;
+  view.loading = true;
+  view.error = '';
+  updatePage('dashboard');
+  const response = await api('/dashboard', {cache:'no-store'});
+  if (revision !== view.revision) return;
+  view.loading = false;
+  if (response.code === '0000' && Array.isArray(response.data?.recentRequests)) {
+    state.data.dashboard = response.data;
+    view.updatedAt = new Date();
+  } else {
+    view.error = response.code === '0000' ? '统计数据格式不完整' : response.info || '请求失败';
+  }
   updatePage('dashboard');
 }

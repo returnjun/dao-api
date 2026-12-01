@@ -1,0 +1,199 @@
+{
+  "checks": [
+    {
+      "method": "GET",
+      "path": "/login.html",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/guest/models",
+      "status": 401
+    },
+    {
+      "method": "GET",
+      "path": "/guest.html",
+      "status": 302
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/guest",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/check",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 302
+    },
+    {
+      "method": "GET",
+      "path": "/index.html",
+      "status": 302
+    },
+    {
+      "method": "GET",
+      "path": "/guest.html",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/guest/models",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/api-keys",
+      "status": 403
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/channels",
+      "status": 403
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/channels/export",
+      "status": 403
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/logs",
+      "status": 403
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/dashboard",
+      "status": 403
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/security/rules/builtin",
+      "status": 403
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/model-tests",
+      "status": 403
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/model-tests/channels",
+      "status": 403
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/prompt-templates",
+      "status": 403
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/semantic-cache",
+      "status": 403
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models/accessible",
+      "status": 403
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/api-keys",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/model-tests",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/channels",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "path": "/v1/models/test",
+      "status": 403
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models/accessible",
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/logout",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/guest/models",
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/guest",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/login",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/guest/models",
+      "status": 401
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/dashboard",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/guest",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/dashboard",
+      "status": 401
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/api-keys",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/logout",
+      "status": 200
+    }
+  ],
+  "modelCount": 79,
+  "tested": 79,
+  "latest": {
+    "model": "deepseek-v4-pro",
+    "lastTest": {
+      "testedAt": "2026-11-26 16:48:57",
+      "durationMs": 2342,
+      "successful": true
+    }
+  }
+}

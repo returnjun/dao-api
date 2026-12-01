@@ -68,6 +68,11 @@ public class ChannelRepository implements IChannelRepository {
     }
 
     @Override
+    public List<ChannelEntity> getEnabledModelConfigurations() {
+        return channelDao.getEnabledModelConfigurations().stream().map(this::toEntity).toList();
+    }
+
+    @Override
     public ChannelEntity createChannel(ChannelEntity channel) {
         ChannelPO po = toPO(channel);
         if (po.getId() == null || po.getId().isEmpty()) {

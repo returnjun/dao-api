@@ -1,0 +1,163 @@
+{
+  "database": {
+    "modelCount": 71,
+    "totalErrors": 67,
+    "totalTokens": 146868,
+    "activeApiKeys": 2,
+    "avgDurationMs": 9559.8476,
+    "timedRequests": 328,
+    "totalChannels": 2,
+    "totalRequests": 328,
+    "activeChannels": 2,
+    "streamRequests": 0,
+    "successfulRequests": 261
+  },
+  "api": {
+    "modelCount": 71,
+    "totalErrors": 67,
+    "totalTokens": 146868,
+    "activeApiKeys": 2,
+    "avgDurationMs": 9559.8476,
+    "timedRequests": 328,
+    "totalChannels": 2,
+    "totalRequests": 328,
+    "activeChannels": 2,
+    "streamRequests": 0,
+    "successfulRequests": 261
+  },
+  "comparedRecentSummaries": 50,
+  "p95Ms": 6633,
+  "successPercent": 79.6,
+  "streamPercent": 0,
+  "ranking": [
+    {
+      "model": "deepseek-flash",
+      "requests": 3
+    },
+    {
+      "model": "claude-sonnet-4-5",
+      "requests": 1
+    },
+    {
+      "model": "claude-sonnet-4-5-20250929-thinking",
+      "requests": 1
+    },
+    {
+      "model": "claude-sonnet-5",
+      "requests": 1
+    }
+  ],
+  "recentSeven": [
+    {
+      "model": "deepseek-flash",
+      "statusCode": 200,
+      "durationMs": 1039,
+      "totalTokens": 55,
+      "createdAt": "2026-11-24 16:45:55"
+    },
+    {
+      "model": "deepseek-flash",
+      "statusCode": 200,
+      "durationMs": 909,
+      "totalTokens": 44,
+      "createdAt": "2026-11-24 16:24:53"
+    },
+    {
+      "model": "qwen3.7-plus",
+      "statusCode": 200,
+      "durationMs": 3299,
+      "totalTokens": 141,
+      "createdAt": "2026-11-24 15:54:59"
+    },
+    {
+      "model": "qwen3.7-max",
+      "statusCode": 200,
+      "durationMs": 3071,
+      "totalTokens": 129,
+      "createdAt": "2026-11-24 15:54:57"
+    },
+    {
+      "model": "qwen3.6-plus",
+      "statusCode": 200,
+      "durationMs": 5121,
+      "totalTokens": 194,
+      "createdAt": "2026-11-24 15:54:57"
+    },
+    {
+      "model": "gpt-image-2",
+      "statusCode": 404,
+      "durationMs": 6633,
+      "totalTokens": 0,
+      "createdAt": "2026-11-24 15:54:56"
+    },
+    {
+      "model": "kimi-k3",
+      "statusCode": 200,
+      "durationMs": 4770,
+      "totalTokens": 127,
+      "createdAt": "2026-11-24 15:54:55"
+    }
+  ],
+  "http": [
+    {
+      "path": "/api/v1/dashboard",
+      "status": 200,
+      "code": "0000"
+    },
+    {
+      "path": "/api/v1/dashboard",
+      "status": 401
+    },
+    {
+      "path": "/health",
+      "status": 200,
+      "gateway": "ok"
+    },
+    {
+      "path": "/api/v1/auth/check",
+      "status": 200,
+      "code": "0000"
+    },
+    {
+      "path": "/api/v1/channels",
+      "status": 200,
+      "code": "0000"
+    },
+    {
+      "path": "/api/v1/model-tests/channels",
+      "status": 200,
+      "code": "0000"
+    },
+    {
+      "path": "/api/v1/api-keys",
+      "status": 200,
+      "code": "0000"
+    },
+    {
+      "path": "/api/v1/logs?limit=1",
+      "status": 200,
+      "code": "0000"
+    },
+    {
+      "path": "/api/v1/security/rules/builtin",
+      "status": 200,
+      "code": "0000"
+    },
+    {
+      "path": "/api/v1/agents",
+      "status": 404
+    },
+    {
+      "path": "/api/v1/kb",
+      "status": 404
+    },
+    {
+      "path": "/api/v1/wiki/projects",
+      "status": 404
+    },
+    {
+      "path": "/mcp",
+      "status": 404
+    }
+  ]
+}

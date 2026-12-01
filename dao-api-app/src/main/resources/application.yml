@@ -3,3 +3,12 @@ spring:
     name: dao-api-app
   profiles:
     active: dev
+
+server:
+  servlet:
+    session:
+      tracking-modes: cookie
+      cookie:
+        name: DAOAPI_CONSOLE
+        http-only: true
+        same-site: lax

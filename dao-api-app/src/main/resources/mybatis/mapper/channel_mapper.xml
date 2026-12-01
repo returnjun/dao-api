@@ -44,6 +44,11 @@
         ORDER BY priority DESC, weight DESC
     </select>
 
+    <select id="getEnabledModelConfigurations" resultMap="ChannelMap">
+        SELECT id, models, model_mapping FROM channels WHERE status = 1
+        ORDER BY priority DESC, weight DESC
+    </select>
+
     <insert id="insertChannel" parameterType="daoha.top.infrastructure.dao.po.ChannelPO">
         INSERT INTO channels (id, name, type, base_url, api_key, models, status, priority, weight,
                               config, model_mapping, last_test_at, last_test_ok, created_at, updated_at)

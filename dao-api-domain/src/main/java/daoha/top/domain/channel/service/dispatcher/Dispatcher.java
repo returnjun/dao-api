@@ -37,7 +37,8 @@ public class Dispatcher implements IDispatcher {
 
     @Override
     public List<String> listModels(ApiKeyEntity apiKey) {
-        List<ChannelEntity> channels = enabledChannels(apiKey != null ? apiKey.getAllowedChannels() : null);
+        List<ChannelEntity> channels = allowedChannels(channelRepository.getEnabledModelConfigurations(),
+                apiKey != null ? apiKey.getAllowedChannels() : null);
         Set<String> modelIds = new LinkedHashSet<>();
         for (ChannelEntity channel : channels) {
             modelIds.addAll(channel.configuredModelNames());
@@ -78,7 +79,7 @@ public class Dispatcher implements IDispatcher {
      * @param allowedChannels 客户端 API Key 的渠道白名单；null/空表示不限制
      */
     public RoutePlanVO planRoute(String model, List<String> allowedChannels) {
-        List<ChannelEntity> candidates = enabledChannels(allowedChannels).stream()
+        List<ChannelEntity> candidates = allowedChannels(channelRepository.getEnabledChannels(), allowedChannels).stream()
                 .filter(ch -> supportsModel(ch, model))
                 .toList();
 
@@ -114,8 +115,7 @@ public class Dispatcher implements IDispatcher {
         return RoutePlanVO.builder().requestedModel(model).attempts(List.of(attempt)).build();
     }
 
-    private List<ChannelEntity> enabledChannels(List<String> allowedChannels) {
-        List<ChannelEntity> channels = channelRepository.getEnabledChannels();
+    private List<ChannelEntity> allowedChannels(List<ChannelEntity> channels, List<String> allowedChannels) {
         if (channels == null) {
             return List.of();
         }

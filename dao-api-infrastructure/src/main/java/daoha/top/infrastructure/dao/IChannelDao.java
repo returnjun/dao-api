@@ -16,6 +16,7 @@ public interface IChannelDao {
     ChannelPO getChannel(@Param("id") String id);
 
     List<ChannelPO> getEnabledChannels();
+    List<ChannelPO> getEnabledModelConfigurations();
 
     int insertChannel(ChannelPO channel);
 

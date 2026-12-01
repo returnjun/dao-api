@@ -1,0 +1,30 @@
+.login-page { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 18px; }
+.login-shell { width: min(100%, 750px); display: grid; grid-template-columns: .83fr 1.17fr; padding: 9px; border-radius: 25px; background: var(--shell); box-shadow: var(--shadow-xl); }
+.login-brand { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; padding: 27px; border-radius: 17px; color: #f0f9ef; background: linear-gradient(145deg, #133826, #21643d); }
+.login-brand::before { width: 200%; height: 160%; right: -70%; bottom: -70%; }
+.login-wordmark { display: flex; align-items: center; gap: 9px; font-size: 27px; letter-spacing: -.06em; font-weight: 650; }
+.login-route { display: flex; align-items: flex-end; gap: 6px; opacity: .85; }
+.login-route i { width: 15px; height: 36px; border-radius: 12px; background: #a4d49c; }
+.login-route i:nth-child(2) { height: 59px; background: #85bf8d; }
+.login-route i:nth-child(3) { height: 46px; background: repeating-linear-gradient(135deg, transparent 0 3px, #b2d9ab 3px 5px); }
+.login-endpoint p { font-size: 12px; color: #cae4ce; margin-bottom: 4px; }
+.login-endpoint code { font-family: var(--font-mono); overflow-wrap: anywhere; }
+.login-form-panel { position: relative; padding: 52px clamp(26px, 4vw, 48px) 36px; }
+.login-form-panel > .icon-button { position: absolute; top: 9px; right: 10px; }
+.login-form-panel h1 { font-size: 27px; font-weight: 650; letter-spacing: -.055em; margin-bottom: 24px; }
+.login-form-panel label { display: block; margin: 15px 0 7px; font-size: 13px; font-weight: 600; }
+.password-wrap { position: relative; }
+.password-wrap .input { padding-right: 45px; }
+#showPassword { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 35px; height: 35px; display: grid; place-items: center; color: var(--muted-foreground); }
+#showPassword svg { width: 17px; height: 17px; }
+.login-error { margin-top: 10px; color: var(--destructive); font-size: 13px; }
+#loginBtn { width: 100%; margin-top: 23px; }
+.guest-entry { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); text-align: center; }
+.guest-entry button { width: 100%; }
+.guest-entry p { margin-top: 7px; color: var(--muted-foreground); font-size: 12px; }
+@media (max-width: 580px) {
+  .login-shell { max-width: 380px; grid-template-columns: minmax(0, 1fr); }
+  .login-brand { padding: 16px 19px; }
+  .login-route, .login-endpoint { display: none; }
+  .login-form-panel { padding: 30px 17px 24px; }
+}

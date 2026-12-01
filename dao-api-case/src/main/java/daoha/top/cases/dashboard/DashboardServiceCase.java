@@ -4,6 +4,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import daoha.top.api.IDashboardService;
 import daoha.top.api.dto.DashboardStatsDTO;
+import daoha.top.api.dto.GuestModelDTO;
+import daoha.top.domain.channel.service.IDispatcher;
+import daoha.top.domain.stats.model.valobj.ModelTestSample;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 import daoha.top.api.dto.RequestLogDTO;
 import daoha.top.domain.log.adapter.repository.ILogRepository;
 import daoha.top.domain.log.model.entity.LogStatsEntity;
@@ -11,6 +16,8 @@ import daoha.top.domain.log.model.entity.RequestLogEntity;
 import daoha.top.domain.stats.adapter.repository.IStatsRepository;
 
 import java.util.List;
+import java.util.ArrayList;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /**
@@ -26,11 +33,30 @@ public class DashboardServiceCase implements IDashboardService {
 
     private final ILogRepository logRepository;
     private final IStatsRepository statsRepository;
+    private final IDispatcher dispatcher;
 
     public DashboardServiceCase(ILogRepository logRepository,
-                                IStatsRepository statsRepository) {
+                                IStatsRepository statsRepository, IDispatcher dispatcher) {
         this.logRepository = logRepository;
         this.statsRepository = statsRepository;
+        this.dispatcher = dispatcher;
+    }
+
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<GuestModelDTO> guestModels() {
+        var remaining = new TreeSet<>(dispatcher.listModels(null));
+        var catalog = new ArrayList<GuestModelDTO>(remaining.size());
+        if (remaining.isEmpty()) return catalog;
+        for (ModelTestSample sample : statsRepository.getLatestModelTests()) {
+            if (!remaining.remove(sample.model())) continue;
+            Integer status = sample.statusCode();
+            Boolean success = status == null ? null : status >= 200 && status < 300;
+            catalog.add(new GuestModelDTO(sample.model(),
+                    new GuestModelDTO.LastTest(sample.testedAt(), sample.durationMs(), success)));
+        }
+        remaining.forEach(name -> catalog.add(new GuestModelDTO(name, null)));
+        return catalog;
     }
 
     @Override
@@ -44,6 +70,15 @@ public class DashboardServiceCase implements IDashboardService {
                 .avgDurationMs(stats.getAvgDurationMs())
                 .activeChannels(stats.getActiveChannels())
                 .activeApiKeys(stats.getActiveApiKeys())
+                .successfulRequests(stats.getSuccessfulRequests())
+                .streamRequests(stats.getStreamRequests())
+                .timedRequests(stats.getTimedRequests())
+                .totalChannels(stats.getTotalChannels())
+                .modelCount(stats.getModelCount())
+                .recentRequests(stats.getRecentRequests().stream()
+                        .map(row -> new DashboardStatsDTO.RecentRequest(row.model(), row.channelName(),
+                                row.statusCode(), row.durationMs(), row.totalTokens(), row.createdAt()))
+                        .toList())
                 .healthScore(healthScore)
                 .healthBadge(healthScore >= 90 ? "excellent"
                         : healthScore >= 70 ? "good"

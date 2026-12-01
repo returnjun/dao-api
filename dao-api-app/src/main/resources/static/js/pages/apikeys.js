@@ -30,13 +30,17 @@ function pgApiKeys(){
 
 async function loadApiKeys(){const r=await api('/api-keys');if(r.code==='0000')state.data.apiKeys=r.data||[];updatePage('apikeys')}
 
+function generateGatewayApiKey() {
+  return 'sk-daoapi-' + randomKey();
+}
+
 function showKeyModal(id){
   const k=id?(state.data.apiKeys||[]).find(x=>(x.id||x.keyId)===id):null;
   const title=id?'编辑密钥':'添加密钥';
   showModal(`<div class="modal-header"><div class="modal-title">${title}</div></div>
   <div class="modal-body">
   <div class="input-group"><label class="input-label">密钥名称</label><input class="input" id="key-name" value="${k?esc(k.name):''}" placeholder="如：测试密钥"></div>
-  ${!id?`<div class="input-group"><label class="input-label">密钥</label><div style="display:flex;gap:8px;align-items:center"><input class="input" id="key-key" value="sk-dao-api-${randomKey()}" readonly style="font-family:monospace;flex:1;background:var(--slate-l)"><button class="btn btn-secondary btn-sm" onclick="document.getElementById('key-key').value='sk-dao-api-'+randomKey()">${I.refresh}</button></div><div class="input-hint">系统自动生成，可点击刷新重新生成</div></div>`:''}
+  ${!id?`<div class="input-group"><label class="input-label" for="key-key">密钥</label><div style="display:flex;gap:8px;align-items:center"><input class="input" id="key-key" value="${generateGatewayApiKey()}" readonly style="font-family:monospace;flex:1;background:var(--slate-l)"><button class="btn btn-secondary btn-sm" aria-label="重新生成密钥" onclick="document.getElementById('key-key').value=generateGatewayApiKey()">${I.refresh}</button></div><div class="input-hint">系统自动生成，可点击刷新重新生成</div></div>`:''}
   <div class="input-group"><label class="input-label">额度限制</label><input class="input" type="number" id="key-quota" value="${k?k.quotaLimit:0}" placeholder="0"><div class="input-hint">0 表示无限制</div></div>
   </div>
   <div class="modal-actions"><button class="btn btn-secondary" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="saveKey('${id||''}')">确认</button></div>`);

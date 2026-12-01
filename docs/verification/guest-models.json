@@ -1,0 +1,32 @@
+{
+  "enabledChannels": 3,
+  "comparedModels": 79,
+  "matchingHistoricalTests": 494,
+  "latestSuccess": 58,
+  "latestFailure": 21,
+  "untested": 0,
+  "latest": {
+    "model": "deepseek-v4-pro",
+    "lastTest": {
+      "testedAt": "2026-11-26 16:48:57",
+      "durationMs": 2342,
+      "successful": true
+    }
+  },
+  "successExample": {
+    "model": "deepseek-v4-pro",
+    "lastTest": {
+      "testedAt": "2026-11-26 16:48:57",
+      "durationMs": 2342,
+      "successful": true
+    }
+  },
+  "failureExample": {
+    "model": "wan2.6-i2v-flash",
+    "lastTest": {
+      "testedAt": "2026-11-25 15:16:08",
+      "durationMs": 2564,
+      "successful": false
+    }
+  }
+}

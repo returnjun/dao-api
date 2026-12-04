@@ -4,6 +4,17 @@
 .ch-models .tag{max-width:calc(100% - 2px);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row-actions{display:flex;gap:6px;justify-content:flex-end}
 
+/* ===== API keys ===== */
+.gateway-key-name{font-weight:600;min-width:100px;max-width:16em;overflow-wrap:anywhere}
+.gateway-key-field{display:flex;align-items:center;gap:6px}
+.gateway-key-field .btn{flex-shrink:0}
+.gateway-key-field .input{flex:1;min-width:0;font-family:monospace;background:var(--slate-l)}
+.gateway-key-value{font:12px/1.5 monospace;min-width:12ch;overflow-wrap:anywhere}
+.gateway-key-copy{color:var(--primary);height:30px;gap:5px;padding:0 9px}
+@media (max-width:560px){
+  [data-page="apikeys"] .table :is(th,td){padding-inline:10px}
+}
+
 /* ===== Logs ===== */
 .expand-row td{padding:0!important;background:var(--slate-l)}
 .expand-content{padding:20px 22px}

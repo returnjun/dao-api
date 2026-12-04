@@ -60,20 +60,29 @@ function confirmDel(type,name,callback){
 function confirmDelOk(){closeModal();if(window._delCallback){window._delCallback();window._delCallback=null}}
 
 // 复制文本到剪贴板
-async function copyText(text) {
+async function copyText(text, successMessage = '已复制') {
+  let copied = false;
   try {
-    if (!navigator.clipboard) throw new Error('Clipboard unavailable');
     await navigator.clipboard.writeText(text);
-    toast('已复制');
+    copied = true;
   } catch {
+    const previousFocus = document.activeElement;
     const field = document.createElement('textarea');
+    field.readOnly = true;
+    field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
     field.value = text;
-    document.body.appendChild(field);
-    field.select();
-    const copied = document.execCommand('copy');
-    field.remove();
-    toast(copied ? '已复制' : '复制失败，请手动复制', copied ? 'success' : 'error');
+    try {
+      document.body.appendChild(field);
+      field.select();
+      copied = document.execCommand('copy');
+    } catch {
+      copied = false;
+    } finally {
+      field.remove();
+      previousFocus?.focus({preventScroll:true});
+    }
   }
+  toast(copied ? successMessage : '复制失败，请手动复制', copied ? 'success' : 'error');
 }
 
 // 退出登录

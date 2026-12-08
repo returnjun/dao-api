@@ -43,7 +43,12 @@ public class ConsoleAccess implements WebMvcConfigurer, HandlerInterceptor {
 
         boolean home = path.equals("/") || path.equals("/index.html");
         boolean guestPage = path.equals("/guest.html");
-        if (home || guestPage || path.equals("/login.html")) response.setHeader("Cache-Control", "no-store");
+        if (home || guestPage || path.equals("/login.html")) {
+            response.setHeader("Cache-Control", "no-store");
+        } else if (path.startsWith("/js/") || path.startsWith("/css/")) {
+            // 资源路径不带版本号。每次复用前校验 Last-Modified，未变更时仍可返回 304。
+            response.setHeader("Cache-Control", "no-cache");
+        }
         if ((home || guestPage) && role == null) {
             response.sendRedirect(request.getContextPath() + "/login.html");
             return false;

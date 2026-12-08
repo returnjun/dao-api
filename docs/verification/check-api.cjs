@@ -13,6 +13,23 @@ async function main() {
   if (!login.ok || (await login.json()).data?.role !== 'admin') throw new Error('管理员验证未通过');
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const results = [];
+  for (const [path, policy] of [
+    ['/index.html', 'no-store'], ['/js/pages/apikeys.js', 'no-cache'], ['/css/pages.css', 'no-cache']
+  ]) {
+    const url = new URL(path, base);
+    const r = await fetch(url, {headers:{cookie}, redirect:'manual'});
+    const cacheControl = r.headers.get('cache-control');
+    results.push({path, status:r.status, expected:200, cacheControl, passed:r.status===200 && cacheControl===policy});
+    if (policy !== 'no-cache') continue;
+    const modified = Date.parse(r.headers.get('last-modified'));
+    if (!Number.isFinite(modified)) throw new Error(path + ' 缺少可用的 Last-Modified');
+    for (const [version, time, expected] of [['older', modified - 1000, 200], ['unchanged', modified, 304]]) {
+      const headers = {'If-Modified-Since': new Date(time).toUTCString()};
+      const asset = await fetch(url, {headers, redirect:'manual'});
+      results.push({path:path+' ('+version+')', status:asset.status, expected,
+        passed:asset.status===expected && asset.headers.get('cache-control')===policy});
+    }
+  }
   for (const [path, expected] of [
     ['/api/v1/dashboard',200],['/api/v1/channels',200],['/api/v1/api-keys',200],['/api/v1/logs',200],['/api/v1/security/rules/builtin',200],
     ['/api/v1/agents',404],['/api/v1/kb',404],['/api/v1/wiki/projects',404],['/mcp',404],

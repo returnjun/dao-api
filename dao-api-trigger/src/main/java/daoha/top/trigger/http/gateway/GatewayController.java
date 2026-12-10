@@ -7,7 +7,6 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 import daoha.top.cases.gateway.IProxyService;
 import daoha.top.domain.channel.model.entity.ApiKeyEntity;
 
@@ -42,18 +41,14 @@ public class GatewayController {
      * <p>
      * 流式判定规则：优先看 Accept 头是否含 text/event-stream（SDK 常见做法）；
      * 其次对 body 做字符串包含探测（"stream" 与 "true" 同时出现）。命中即走
-     * SSE 流式转发（方法返回 null，响应已直接写出），否则走同步转发并返回上游响应体。
+     * SSE 流式转发（由应用层写出响应），否则走同步转发并返回上游响应体。
      */
     @PostMapping("/v1/chat/completions")
     public Object chatCompletions(@RequestBody String body, HttpServletRequest request, HttpServletResponse response) {
         String accept = request.getHeader("Accept");
-        if (accept != null && accept.contains("text/event-stream")) {
-            forwardStream(body, request, response);
-            return null;
-        }
-        // Check body for "stream": true
-        if (body != null && body.contains("\"stream\"") && body.contains("true")) {
-            forwardStream(body, request, response);
+        boolean acceptsEventStream = accept != null && accept.contains(MediaType.TEXT_EVENT_STREAM_VALUE);
+        if (acceptsEventStream || (body != null && body.contains("\"stream\"") && body.contains("true"))) {
+            proxyService.forwardStream(body, request, response);
             return null;
         }
         return proxyService.forward(body, request, response);
@@ -138,23 +133,4 @@ public class GatewayController {
         return java.util.Map.of("status", "ok", "service", "dao-api", "version", "1.0.0");
     }
 
-    /**
-     * SSE 流式转发：先写出 text/event-stream 响应头并 flush（让客户端尽早建立
-     * 流式连接，避免被中间层缓冲），再委托应用层逐 chunk 推送。
-     * emitter 的 300s 超时作为兜底，实际流生命周期由应用层回调驱动。
-     */
-    private void forwardStream(String body, HttpServletRequest request, HttpServletResponse response) {
-        response.setContentType("text/event-stream");
-        response.setHeader("Cache-Control", "no-cache");
-        response.setHeader("Connection", "keep-alive");
-
-        ResponseBodyEmitter emitter = new ResponseBodyEmitter(300000L);
-        try {
-            // Write SSE headers
-            response.flushBuffer();
-            proxyService.forwardStream(body, request, response);
-        } catch (Exception e) {
-            log.error("Stream forward error", e);
-        }
-    }
 }

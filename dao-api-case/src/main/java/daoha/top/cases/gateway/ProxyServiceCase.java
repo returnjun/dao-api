@@ -30,6 +30,7 @@ import com.alibaba.fastjson.JSONObject;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -355,6 +356,9 @@ public class ProxyServiceCase implements IProxyService {
      */
     @Override
     public void forwardStream(String body, HttpServletRequest request, HttpServletResponse response) {
+        // SSE 使用 UTF-8。必须在获取 Writer 和提交响应之前指定编码。
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+
         // 1. Extract headers
         Map<String, String> headers = extractHeaders(request);
 
@@ -366,19 +370,13 @@ public class ProxyServiceCase implements IProxyService {
         try {
             bodyJson = JSON.parseObject(body);
         } catch (Exception e) {
-            try {
-                response.setStatus(400);
-                response.getWriter().write(errorResponse("Invalid JSON body", "invalid_request_error"));
-            } catch (IOException ignored) {}
+            writeStreamRequestError(response, 400, "Invalid JSON body", "invalid_request_error");
             return;
         }
 
-        String model = bodyJson.getString("model");
+        String model = bodyJson == null ? null : bodyJson.getString("model");
         if (model == null) {
-            try {
-                response.setStatus(400);
-                response.getWriter().write(errorResponse("Missing 'model' field", "invalid_request_error"));
-            } catch (IOException ignored) {}
+            writeStreamRequestError(response, 400, "Missing 'model' field", "invalid_request_error");
             return;
         }
 
@@ -386,10 +384,8 @@ public class ProxyServiceCase implements IProxyService {
         ApiKeyEntity streamKeyEntity = (ApiKeyEntity) request.getAttribute("apiKeyEntity");
         if (streamKeyEntity != null && !streamKeyEntity.allowsModel(model)) {
             log.warn("API key [{}] is not allowed to use model: {}", streamKeyEntity.getName(), model);
-            try {
-                response.setStatus(403);
-                response.getWriter().write(errorResponse("API key is not allowed to use model: " + model, "authentication_error"));
-            } catch (IOException ignored) {}
+            writeStreamRequestError(response, 403, "API key is not allowed to use model: " + model,
+                    "authentication_error");
             return;
         }
 
@@ -408,12 +404,8 @@ public class ProxyServiceCase implements IProxyService {
                         scanResult, request.getRemoteAddr(), body, null,
                         "Request blocked: " + scanResult.getBlockedReason(), false
                 ));
-                try {
-                    response.setStatus(403);
-                    response.getWriter().write(errorResponse(
-                            "Request blocked by security policy: " + scanResult.getBlockedReason(),
-                            "security_error"));
-                } catch (IOException ignored) {}
+                writeStreamRequestError(response, 403,
+                        "Request blocked by security policy: " + scanResult.getBlockedReason(), "security_error");
                 return;
             }
         }
@@ -446,10 +438,9 @@ public class ProxyServiceCase implements IProxyService {
             response.setContentType("text/event-stream");
             response.setHeader("Cache-Control", "no-cache");
             response.setHeader("Connection", "keep-alive");
-            response.flushBuffer();
-
             StringBuilder responseBuffer = new StringBuilder();
             PrintWriter writer = response.getWriter();
+            response.flushBuffer();
 
             // onChunk：写 SSE 帧 + 缓冲响应（上限 64KB，防止大响应撑爆日志）；checkError 探测客户端断连
             proxyService.forwardStream(proxyRequest,
@@ -513,6 +504,17 @@ public class ProxyServiceCase implements IProxyService {
             );
         } catch (IOException e) {
             log.error("Stream IO error", e);
+        }
+    }
+
+    /** 在建立 SSE 连接之前返回请求校验错误。 */
+    private void writeStreamRequestError(HttpServletResponse response, int status, String message, String type) {
+        try {
+            response.setStatus(status);
+            response.setContentType("application/json");
+            response.getWriter().write(errorResponse(message, type));
+        } catch (IOException e) {
+            log.debug("Failed to write streaming request error", e);
         }
     }
 

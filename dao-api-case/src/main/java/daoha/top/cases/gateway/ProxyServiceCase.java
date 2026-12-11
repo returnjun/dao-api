@@ -13,8 +13,11 @@ import daoha.top.domain.channel.service.IDispatcher;
 import daoha.top.domain.gateway.model.entity.ProxyRequestEntity;
 import daoha.top.domain.gateway.model.entity.ProxyResponseEntity;
 import daoha.top.domain.gateway.model.entity.SemanticCacheEntity;
+import daoha.top.domain.gateway.model.valobj.BillingQuote;
 import daoha.top.domain.gateway.model.valobj.ModelTestTypeVO;
 import daoha.top.domain.gateway.service.IGatewayService;
+import daoha.top.domain.gateway.service.billing.BillingException;
+import daoha.top.domain.gateway.service.billing.BillingService;
 import daoha.top.domain.gateway.service.cache.SemanticCacheService;
 import daoha.top.domain.log.adapter.repository.ILogRepository;
 import daoha.top.domain.log.model.entity.RequestLogEntity;
@@ -61,6 +64,7 @@ public class ProxyServiceCase implements IProxyService {
     private final SecuritySettings securitySettings;
     private final ILogRepository logRepository;
     private final SemanticCacheService semanticCacheService;
+    private final BillingService billing;
 
     public ProxyServiceCase(IGatewayService proxyService,
                             IDispatcher dispatcher,
@@ -68,7 +72,8 @@ public class ProxyServiceCase implements IProxyService {
                             ISecurityScanner securityScanner,
                             SecuritySettings securitySettings,
                             ILogRepository logRepository,
-                            SemanticCacheService semanticCacheService) {
+                            SemanticCacheService semanticCacheService,
+                            BillingService billing) {
         this.proxyService = proxyService;
         this.dispatcher = dispatcher;
         this.channelRepository = channelRepository;
@@ -76,11 +81,16 @@ public class ProxyServiceCase implements IProxyService {
         this.securitySettings = securitySettings;
         this.logRepository = logRepository;
         this.semanticCacheService = semanticCacheService;
+        this.billing = billing;
     }
 
     @Override
     public List<String> listModels(ApiKeyEntity apiKey) {
-        return dispatcher.listModels(apiKey);
+        List<String> models = dispatcher.listModels(apiKey);
+        if (apiKey == null || !apiKey.hasUsdBudget()) return models;
+        var pricedModels = billing.listModelPrices().stream().map(price -> price.model())
+                .collect(java.util.stream.Collectors.toSet());
+        return models.stream().filter(pricedModels::contains).toList();
     }
 
     @Override
@@ -177,7 +187,7 @@ public class ProxyServiceCase implements IProxyService {
         }
 
         // OpenAI 与 Anthropic 的模型字段均为 "model"，统一取值
-        String model = bodyJson.getString("model");
+        String model = bodyJson == null ? null : bodyJson.getString("model");
         if (model == null) {
             response.setStatus(400);
             return errorResponse("Missing 'model' field", "invalid_request_error");
@@ -251,9 +261,17 @@ public class ProxyServiceCase implements IProxyService {
         }
 
         // 6. Forward（管理台指定渠道测试只执行该渠道的路由计划）
-        ProxyResponseEntity proxyResponse = testChannel != null
-                ? proxyService.testChannelModel(proxyRequest, testChannel)
-                : proxyService.forward(proxyRequest, keyEntity != null ? keyEntity.getAllowedChannels() : null);
+        ProxyResponseEntity proxyResponse;
+        try {
+            proxyRequest.setBillingQuote(billing.quote(keyEntity, proxyRequest, request.getServletPath()));
+            proxyResponse = testChannel != null
+                    ? proxyService.testChannelModel(proxyRequest, testChannel)
+                    : proxyService.forward(proxyRequest, keyEntity != null ? keyEntity.getAllowedChannels() : null);
+        } catch (BillingException e) {
+            response.setStatus(e.status());
+            response.setContentType("application/json");
+            return errorResponse(e.getMessage(), e.type());
+        }
 
         // 6.1 Quota accumulation
         if (proxyResponse.isSuccess() && keyEntity != null && keyEntity.getId() != null) {
@@ -420,6 +438,15 @@ public class ProxyServiceCase implements IProxyService {
                 .headers(headers)
                 .build();
 
+        BillingQuote quote;
+        try {
+            quote = billing.quote(streamKeyEntity, proxyRequest, request.getServletPath());
+            proxyRequest.setBillingQuote(quote);
+        } catch (BillingException e) {
+            writeStreamRequestError(response, e.status(), e.getMessage(), e.type());
+            return;
+        }
+
         // 6. Forward stream（带渠道白名单与渠道选定回调，用于补齐流式日志的渠道归属）
         final SecurityScanResultEntity finalScanResult = scanResult;
         // lambda 捕获要求 effectively final，回调需要修改的值统一提为 final 数组/变量
@@ -440,7 +467,8 @@ public class ProxyServiceCase implements IProxyService {
             response.setHeader("Connection", "keep-alive");
             StringBuilder responseBuffer = new StringBuilder();
             PrintWriter writer = response.getWriter();
-            response.flushBuffer();
+            // 预算校验可能在每次渠道尝试前拒绝，等到有 SSE 数据后再提交响应。
+            if (quote == null || !quote.limited()) response.flushBuffer();
 
             // onChunk：写 SSE 帧 + 缓冲响应（上限 64KB，防止大响应撑爆日志）；checkError 探测客户端断连
             proxyService.forwardStream(proxyRequest,
@@ -455,6 +483,10 @@ public class ProxyServiceCase implements IProxyService {
                         }
                     },
                     error -> {
+                        if (error instanceof BillingException e && !response.isCommitted()) {
+                            writeStreamRequestError(response, e.status(), e.getMessage(), e.type());
+                            return;
+                        }
                         // 中途出错：以 502 落日志（含已收到的部分响应），并补发 [DONE] 让客户端正常收尾
                         log.error("Stream error", error);
                         long dur = System.currentTimeMillis() - start;

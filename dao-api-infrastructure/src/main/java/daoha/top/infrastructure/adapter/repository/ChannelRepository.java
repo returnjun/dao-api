@@ -130,8 +130,7 @@ public class ChannelRepository implements IChannelRepository {
             po.setId(UUID.randomUUID().toString());
         }
         apiKeyDao.insertApiKey(po);
-        apiKey.setId(po.getId());
-        return apiKey;
+        return toApiKeyEntity(apiKeyDao.getApiKeyById(po.getId()));
     }
 
     @Override
@@ -298,6 +297,8 @@ public class ChannelRepository implements IChannelRepository {
                 .allowedChannels(po.getAllowedChannels() != null ? JSON.parseArray(po.getAllowedChannels(), String.class) : null)
                 .quotaLimit(po.getQuotaLimit())
                 .quotaUsed(po.getQuotaUsed())
+                .budgetLimitUsd(po.getBudgetLimitUsd())
+                .spentUsd(po.getSpentUsd())
                 .rateLimit(po.getRateLimit())
                 .expiresAt(po.getExpiresAt())
                 .createdAt(po.getCreatedAt())
@@ -311,10 +312,11 @@ public class ChannelRepository implements IChannelRepository {
         po.setName(entity.getName());
         po.setKey(entity.getKey());
         po.setStatus(entity.getStatus());
-        po.setAllowedModels(entity.getAllowedModels() != null ? JSON.toJSONString(entity.getAllowedModels()) : "[]");
-        po.setAllowedChannels(entity.getAllowedChannels() != null ? JSON.toJSONString(entity.getAllowedChannels()) : "[]");
+        po.setAllowedModels(entity.getAllowedModels() != null ? JSON.toJSONString(entity.getAllowedModels()) : null);
+        po.setAllowedChannels(entity.getAllowedChannels() != null ? JSON.toJSONString(entity.getAllowedChannels()) : null);
         po.setQuotaLimit(entity.getQuotaLimit());
         po.setQuotaUsed(entity.getQuotaUsed());
+        po.setBudgetLimitUsd(entity.getBudgetLimitUsd());
         po.setRateLimit(entity.getRateLimit());
         po.setExpiresAt(entity.getExpiresAt());
         po.setCreatedAt(entity.getCreatedAt() != null ? entity.getCreatedAt() : OffsetDateTime.now().toString());

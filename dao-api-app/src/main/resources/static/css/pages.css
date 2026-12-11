@@ -11,6 +11,14 @@
 .gateway-key-field .input{flex:1;min-width:0;font-family:monospace;background:var(--slate-l)}
 .gateway-key-value{font:12px/1.5 monospace;min-width:12ch;overflow-wrap:anywhere}
 .gateway-key-copy{color:var(--primary);height:30px;gap:5px;padding:0 9px}
+.key-usd{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.key-usd-reached{color:var(--red)}
+.key-budget-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
+.key-model-options{display:grid;max-height:160px;overflow:auto;margin-top:8px;padding:4px 10px;border:1px solid var(--border);border-radius:var(--rs)}
+.key-model-options[hidden]{display:none}
+.key-model-option{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;overflow-wrap:anywhere}
+.key-model-option input{flex-shrink:0;accent-color:var(--primary)}
+.key-model-option small{margin-left:auto;white-space:nowrap;color:var(--muted-foreground)}
 @media (max-width:560px){
   [data-page="apikeys"] .table :is(th,td){padding-inline:10px}
 }

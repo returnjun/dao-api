@@ -6,6 +6,7 @@ import daoha.top.domain.channel.model.entity.ChannelEntity;
 import daoha.top.domain.channel.service.IDispatcher;
 import daoha.top.domain.channel.model.valobj.RoutePlanVO;
 import daoha.top.domain.gateway.service.IGatewayService;
+import daoha.top.domain.gateway.service.billing.BillingService;
 import daoha.top.domain.gateway.service.route.PlanExecutor;
 import daoha.top.domain.gateway.model.entity.ProxyRequestEntity;
 import daoha.top.domain.gateway.model.entity.ProxyResponseEntity;
@@ -31,13 +32,13 @@ public class ProxyService implements IGatewayService {
     private final PlanExecutor planExecutor;
 
     /** 按渠道类型建立适配器索引，执行器根据 attempt 渠道类型在 O(1) 内定位转发实现 */
-    public ProxyService(IDispatcher dispatcher, List<IChannelAdaptor> adaptors) {
+    public ProxyService(IDispatcher dispatcher, List<IChannelAdaptor> adaptors, BillingService billing) {
         this.dispatcher = dispatcher;
         Map<String, IChannelAdaptor> adaptorMap = new ConcurrentHashMap<>();
         for (IChannelAdaptor adaptor : adaptors) {
             adaptorMap.put(adaptor.getType(), adaptor);
         }
-        this.planExecutor = new PlanExecutor(adaptorMap);
+        this.planExecutor = new PlanExecutor(adaptorMap, billing);
     }
 
     @Override

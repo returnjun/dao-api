@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import java.math.BigDecimal;
 import java.util.List;
 /**
  * @author daohaha
@@ -22,6 +23,8 @@ public class ApiKeyEntity {
     private List<String> allowedChannels;
     private Long quotaLimit;
     private Long quotaUsed;
+    private BigDecimal budgetLimitUsd;
+    private BigDecimal spentUsd;
     private Integer rateLimit;   // 速率限制(次/分钟, null或0=不限)
     private String expiresAt;
     private String createdAt;
@@ -29,5 +32,9 @@ public class ApiKeyEntity {
 
     public boolean allowsModel(String model) {
         return allowedModels == null || allowedModels.isEmpty() || allowedModels.contains(model);
+    }
+
+    public boolean hasUsdBudget() {
+        return budgetLimitUsd != null && budgetLimitUsd.signum() > 0;
     }
 }

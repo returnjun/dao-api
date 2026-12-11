@@ -9,6 +9,8 @@ import daoha.top.domain.channel.adapter.repository.IChannelRepository;
 import daoha.top.domain.channel.service.IDispatcher;
 import daoha.top.domain.channel.service.dispatcher.Dispatcher;
 import daoha.top.domain.gateway.service.IGatewayService;
+import daoha.top.domain.gateway.adapter.repository.IBillingRepository;
+import daoha.top.domain.gateway.service.billing.BillingService;
 import daoha.top.domain.gateway.service.proxy.ProxyService;
 import daoha.top.domain.log.adapter.repository.ILogRepository;
 import daoha.top.domain.log.service.record.LogService;
@@ -100,8 +102,13 @@ public class DomainConfiguration {
     }
 
     @Bean
-    public ProxyService proxyService(IDispatcher dispatcher, List<IChannelAdaptor> adaptors) {
-        return new ProxyService(dispatcher, adaptors);
+    public BillingService billingService(IBillingRepository repository) {
+        return new BillingService(repository);
+    }
+
+    @Bean
+    public ProxyService proxyService(IDispatcher dispatcher, List<IChannelAdaptor> adaptors, BillingService billing) {
+        return new ProxyService(dispatcher, adaptors, billing);
     }
 
 

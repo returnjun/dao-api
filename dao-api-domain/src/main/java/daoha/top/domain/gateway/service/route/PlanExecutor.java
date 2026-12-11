@@ -7,6 +7,9 @@ import daoha.top.domain.channel.model.valobj.DispatchResultVO;
 import daoha.top.domain.channel.model.valobj.RoutePlanVO;
 import daoha.top.domain.gateway.model.entity.ProxyRequestEntity;
 import daoha.top.domain.gateway.model.entity.ProxyResponseEntity;
+import daoha.top.domain.gateway.model.valobj.UpstreamHttpException;
+import daoha.top.domain.gateway.service.billing.BillingException;
+import daoha.top.domain.gateway.service.billing.BillingService;
 
 import java.util.List;
 import java.util.Map;
@@ -27,9 +30,15 @@ import java.util.function.Consumer;
 public class PlanExecutor {
 
     private final Map<String, IChannelAdaptor> adaptorMap;
+    private final BillingService billing;
 
     public PlanExecutor(Map<String, IChannelAdaptor> adaptorMap) {
+        this(adaptorMap, null);
+    }
+
+    public PlanExecutor(Map<String, IChannelAdaptor> adaptorMap, BillingService billing) {
         this.adaptorMap = adaptorMap;
+        this.billing = billing;
     }
 
     /** 是否允许切换到下一个候选渠道：网络异常或 5xx 视为渠道级故障；4xx 属于请求问题，不重试 */
@@ -74,7 +83,7 @@ public class PlanExecutor {
             // 重写模型：request 与 body 双写，保证 model_mapping 生效
             applyModel(request, originalModel, attempt.getUpstreamModel());
 
-            ProxyResponseEntity response = adaptor.forward(channel, request);
+            ProxyResponseEntity response = forwardAttempt(request, channel, adaptor);
             response.setChannelId(channel.getId());
             response.setChannelName(channel.getName());
             response.setUpstreamModel(attempt.getUpstreamModel());
@@ -100,6 +109,25 @@ public class PlanExecutor {
                 .errorMessage("All channel attempts failed for model: " + originalModel)
                 .statusCode(502)
                 .build();
+    }
+
+    private ProxyResponseEntity forwardAttempt(ProxyRequestEntity request, ChannelEntity channel, IChannelAdaptor adaptor) {
+        BillingService.Attempt charge = openCharge(request);
+        try {
+            ProxyResponseEntity response = adaptor.forward(channel, request);
+            if (charge != null) {
+                if (response.isSuccess()) charge.observe(response.getBody());
+                int status = response.getStatusCode();
+                charge.settle(response.isSuccess(), status >= 400 && status < 500);
+            }
+            return response;
+        } finally {
+            if (charge != null) charge.settle(false, false);
+        }
+    }
+
+    private BillingService.Attempt openCharge(ProxyRequestEntity request) {
+        return request.getBillingQuote() == null ? null : billing.open(request.getBillingQuote());
     }
 
     /**
@@ -176,6 +204,13 @@ public class PlanExecutor {
         }
 
         applyModel(request, originalModel, attempt.getUpstreamModel());
+        BillingService.Attempt charge;
+        try {
+            charge = openCharge(request);
+        } catch (BillingException e) {
+            onError.accept(e);
+            return;
+        }
         log.info("Stream plan attempt {} channel={} model={} -> {}",
                 attemptCount, channel.getName(), originalModel, attempt.getUpstreamModel());
 
@@ -191,6 +226,9 @@ public class PlanExecutor {
 
         // 包装 onError：首块未发出且还有候选时切换下一个渠道
         Consumer<Throwable> errorGuard = error -> {
+            if (charge != null) {
+                charge.settle(false, error instanceof UpstreamHttpException upstream && upstream.rejectedRequest());
+            }
             if (!firstChunkSent.get() && index.get() + 1 < plan.getAttempts().size()) {
                 log.warn("Stream attempt {} failed before first chunk ({}), trying next candidate",
                         attemptCount, error.getMessage());
@@ -201,10 +239,20 @@ public class PlanExecutor {
             }
         };
 
+        Consumer<String> meteredChunk = charge == null ? chunkGuard : chunk -> {
+            charge.observe(chunk);
+            chunkGuard.accept(chunk);
+        };
+        Runnable complete = charge == null ? onComplete : () -> {
+            charge.settle(true, false);
+            onComplete.run();
+        };
         try {
-            adaptor.forwardStream(channel, request, chunkGuard, errorGuard, onComplete);
+            adaptor.forwardStream(channel, request, meteredChunk, errorGuard, complete);
         } catch (Exception e) {
             errorGuard.accept(e);
+        } finally {
+            if (charge != null) charge.settle(false, false);
         }
     }
 

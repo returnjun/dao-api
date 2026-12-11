@@ -11,6 +11,8 @@
         <result column="allowed_channels" property="allowedChannels"/>
         <result column="quota_limit" property="quotaLimit"/>
         <result column="quota_used" property="quotaUsed"/>
+        <result column="budget_limit_usd" property="budgetLimitUsd"/>
+        <result column="spent_usd" property="spentUsd"/>
         <result column="rate_limit" property="rateLimit"/>
         <result column="expires_at" property="expiresAt"/>
         <result column="created_at" property="createdAt"/>
@@ -19,7 +21,7 @@
 
     <sql id="allColumns">
         id, name, `key`, status, allowed_models, allowed_channels,
-        quota_limit, quota_used, rate_limit, expires_at, created_at, updated_at
+        quota_limit, quota_used, budget_limit_usd, spent_usd, rate_limit, expires_at, created_at, updated_at
     </sql>
 
     <select id="getAllApiKeys" resultMap="ApiKeyMap">
@@ -43,23 +45,25 @@
 
     <insert id="insertApiKey" parameterType="daoha.top.infrastructure.dao.po.ApiKeyPO">
         INSERT INTO api_keys (id, name, `key`, status, allowed_models, allowed_channels,
-                              quota_limit, quota_used, rate_limit, expires_at, created_at, updated_at)
+                              quota_limit, quota_used, budget_limit_usd, rate_limit, expires_at, created_at, updated_at)
         VALUES (#{id}, #{name}, #{key}, #{status}, #{allowedModels}, #{allowedChannels},
-                #{quotaLimit}, #{quotaUsed}, #{rateLimit}, #{expiresAt}, #{createdAt}, #{updatedAt})
+                #{quotaLimit}, #{quotaUsed}, #{budgetLimitUsd}, #{rateLimit}, #{expiresAt}, #{createdAt}, #{updatedAt})
     </insert>
 
     <update id="updateApiKey" parameterType="daoha.top.infrastructure.dao.po.ApiKeyPO">
         UPDATE api_keys
-        SET name             = #{name},
-            `key`            = #{key},
-            status           = #{status},
-            allowed_models   = #{allowedModels},
-            allowed_channels = #{allowedChannels},
-            quota_limit      = #{quotaLimit},
-            quota_used       = #{quotaUsed},
-            rate_limit       = #{rateLimit},
-            expires_at       = #{expiresAt},
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="key != null">`key` = #{key},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="allowedModels != null">allowed_models = #{allowedModels},</if>
+            <if test="allowedChannels != null">allowed_channels = #{allowedChannels},</if>
+            <if test="quotaLimit != null">quota_limit = #{quotaLimit},</if>
+            <if test="budgetLimitUsd != null">budget_limit_usd = #{budgetLimitUsd},</if>
+            <if test="rateLimit != null">rate_limit = #{rateLimit},</if>
+            <if test="expiresAt != null">expires_at = #{expiresAt},</if>
             updated_at       = #{updatedAt}
+        </set>
         WHERE id = #{id}
     </update>
 
@@ -69,9 +73,22 @@
 
     <update id="incrementQuotaUsed">
         UPDATE api_keys
-        SET quota_used = quota_used + #{delta},
+        SET quota_used = COALESCE(quota_used, 0) + #{delta},
             updated_at = NOW()
         WHERE id = #{id}
+    </update>
+
+    <update id="reserveUsd">
+        UPDATE api_keys
+        SET spent_usd = spent_usd + #{amount}
+        WHERE id = #{id} AND status = 1
+          AND (budget_limit_usd = 0 OR spent_usd + #{amount} &lt;= budget_limit_usd)
+    </update>
+
+    <update id="adjustSpendUsd">
+        UPDATE api_keys
+        SET spent_usd = spent_usd + #{delta}
+        WHERE id = #{id} AND spent_usd + #{delta} &gt;= 0
     </update>
 
 </mapper>

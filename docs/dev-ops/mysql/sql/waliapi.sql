@@ -34,12 +34,22 @@ CREATE TABLE `api_keys` (
   `allowed_channels` text COLLATE utf8mb4_unicode_ci COMMENT '允许的渠道列表(JSON数组, 为空=全部允许)',
   `quota_limit` bigint DEFAULT '0' COMMENT '额度上限(0=不限)',
   `quota_used` bigint DEFAULT '0' COMMENT '已用额度',
+  `budget_limit_usd` decimal(30,12) NOT NULL DEFAULT 0 COMMENT '累计美元预算，0 表示不限',
+  `spent_usd` decimal(30,12) NOT NULL DEFAULT 0 COMMENT '累计美元已用，含进行中的预扣',
   `expires_at` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '过期时间(为空=永不过期)',
   `created_at` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '创建时间',
   `updated_at` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '更新时间',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_key` (`key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='API密钥表';
+
+CREATE TABLE `model_prices` (
+  `model` varchar(255) NOT NULL PRIMARY KEY,
+  `input_usd_per_million` decimal(18,6) NOT NULL,
+  `output_usd_per_million` decimal(18,6) NOT NULL,
+  `max_input_tokens` int NOT NULL,
+  `max_output_tokens` int NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 LOCK TABLES `api_keys` WRITE;
 /*!40000 ALTER TABLE `api_keys` DISABLE KEYS */;

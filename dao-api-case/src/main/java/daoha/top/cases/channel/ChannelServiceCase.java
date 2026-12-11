@@ -9,10 +9,12 @@ import daoha.top.domain.channel.model.entity.ApiKeyEntity;
 import daoha.top.domain.channel.model.entity.ChannelApiKeyEntity;
 import daoha.top.domain.channel.model.entity.ChannelEntity;
 import daoha.top.domain.channel.model.valobj.ChannelTypeVO;
+import daoha.top.domain.gateway.service.billing.BillingService;
 
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -175,6 +177,9 @@ public class ChannelServiceCase implements IChannelServiceCase {
      */
     @Override
     public ApiKeyDTO createApiKey(ApiKeyDTO dto) {
+        if (dto.getName() == null || dto.getName().isBlank()) {
+            throw new IllegalArgumentException("请输入密钥名称");
+        }
         ApiKeyEntity entity = toApiKeyEntity(dto);
         if (entity.getId() == null || entity.getId().isEmpty()) {
             entity.setId(UUID.randomUUID().toString());
@@ -182,13 +187,20 @@ public class ChannelServiceCase implements IChannelServiceCase {
         if (entity.getKey() == null || entity.getKey().isEmpty()) {
             entity.setKey("sk-daoapi-" + UUID.randomUUID().toString().replace("-", ""));
         }
+        if (entity.getStatus() == null) entity.setStatus(1);
+        if (entity.getQuotaLimit() == null) entity.setQuotaLimit(0L);
+        if (entity.getQuotaUsed() == null) entity.setQuotaUsed(0L);
+        if (entity.getBudgetLimitUsd() == null) entity.setBudgetLimitUsd(BigDecimal.ZERO);
         ApiKeyEntity created = channelRepository.createApiKey(entity);
         return toApiKeyDTO(created);
     }
 
-    /** 全量更新数据面 API Key（启停、配额、授权域等）。 */
+    /** 只更新提交的设置，保留并发请求写入的用量和未编辑的权限。 */
     @Override
     public boolean updateApiKey(ApiKeyDTO dto) {
+        if (dto.getId() == null || dto.getId().isBlank()) {
+            throw new IllegalArgumentException("缺少密钥 ID");
+        }
         return channelRepository.updateApiKey(toApiKeyEntity(dto));
     }
 
@@ -549,6 +561,8 @@ public class ChannelServiceCase implements IChannelServiceCase {
                 .allowedChannels(entity.getAllowedChannels())
                 .quotaLimit(entity.getQuotaLimit())
                 .quotaUsed(entity.getQuotaUsed())
+                .budgetLimitUsd(entity.getBudgetLimitUsd())
+                .spentUsd(entity.getSpentUsd())
                 .rateLimit(entity.getRateLimit())
                 .expiresAt(entity.getExpiresAt())
                 .createdAt(entity.getCreatedAt())
@@ -557,16 +571,26 @@ public class ChannelServiceCase implements IChannelServiceCase {
     }
 
     private ApiKeyEntity toApiKeyEntity(ApiKeyDTO dto) {
-        if (dto == null) return null;
+        BillingService.validateBudget(dto.getBudgetLimitUsd());
+        if (dto.getName() != null && dto.getName().isBlank()) throw new IllegalArgumentException("密钥名称不能为空");
+        if (dto.getQuotaLimit() != null && dto.getQuotaLimit() < 0) throw new IllegalArgumentException("额度不能为负数");
+        List<String> models = dto.getAllowedModels();
+        if (models != null) {
+            if (models.stream().anyMatch(model -> model == null || model.isBlank())) {
+                throw new IllegalArgumentException("模型名称不能为空");
+            }
+            models = models.stream().map(String::trim).distinct().toList();
+        }
         return ApiKeyEntity.builder()
                 .id(dto.getId())
                 .name(dto.getName())
                 .key(dto.getKey())
                 .status(dto.getStatus())
-                .allowedModels(dto.getAllowedModels())
+                .allowedModels(models)
                 .allowedChannels(dto.getAllowedChannels())
                 .quotaLimit(dto.getQuotaLimit())
                 .quotaUsed(dto.getQuotaUsed())
+                .budgetLimitUsd(dto.getBudgetLimitUsd())
                 .rateLimit(dto.getRateLimit())
                 .expiresAt(dto.getExpiresAt())
                 .createdAt(dto.getCreatedAt())

@@ -8,6 +8,7 @@ import daoha.top.domain.channel.adapter.port.IChannelAdaptor;
 import daoha.top.domain.channel.model.entity.ChannelEntity;
 import daoha.top.domain.gateway.model.entity.ProxyRequestEntity;
 import daoha.top.domain.gateway.model.entity.ProxyResponseEntity;
+import daoha.top.domain.gateway.model.valobj.UpstreamHttpException;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -174,7 +175,7 @@ public abstract class BaseHttpAdaptor implements IChannelAdaptor {
 
             if (!response.isSuccessful()) {
                 String errBody = response.body() != null ? response.body().string() : "";
-                onError.accept(new RuntimeException("HTTP " + response.code() + ": " + errBody));
+                onError.accept(new UpstreamHttpException(response.code(), errBody));
                 return;
             }
 

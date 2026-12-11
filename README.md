@@ -47,6 +47,14 @@ curl -sS "$DAOAPI_BASE_URL/models/accessible" \
 
 从返回的 `data[].id` 取模型 ID。**公开目录和项目权限可能不同**。例如，实拍实例的 `GET /v1/models` 返回 79 个模型，限制到 `deepseek-flash` 的项目密钥查询 `GET /v1/models/accessible` 时只返回这一个。
 
+### 模型权限与美元预算
+
+在 **API 密钥 → 模型计价** 输入网关模型的输入和输出单价，单位是 **USD / 百万 Token**。填写能覆盖该模型实际用量的输入和输出 Token 上限。模型别名按对客户端公开的模型 ID 配置单价。
+
+添加或编辑密钥时可勾选允许使用的模型，并设置累计美元预算。预算填 `0` 表示不限。网关使用设定的输入上限和请求的输出上限做预扣，按上游报告的输入和输出 Token 结算。余额不足返回 HTTP `429`。预算密钥无法调用未计价的模型或使用其他计费单位的接口；已授权的缓存命中不产生上游费用。
+
+上游返回 `4xx` 时退回预扣。用量缺失或调用结果未知时保留预扣金额。管理台的已用金额包含正在处理的预扣，按网关维护的美元单价计算。如果实际用量超过配置的 Token 上限，网关记录实际金额，余额不足时拒绝后续付费调用。需要升级已有数据库时，先执行下方的预算迁移。
+
 ### 发送一条对话
 
 在同一终端执行。把 `deepseek-flash` 换成刚查到的聊天模型。此操作会发送真实请求，可能产生上游费用。
@@ -185,7 +193,15 @@ sql=docs/dev-ops/mysql/sql
 ) | mysql --default-character-set=utf8mb4 -u root -p
 ```
 
-成功后应看到 9 张表。应用使用的数据库账号需要对 `daoapi` 库有读写权限。旧版项目如需移除 Agent、知识库和 Wiki 历史表，请先备份并审阅 [可选清理脚本](docs/dev-ops/mysql/migrations/migration_20261124_gateway_only.sql)。应用不会自动执行该脚本。
+成功后应看到 10 张表。应用使用的数据库账号需要对 `daoapi` 库有读写权限。
+
+已有数据库升级美元预算时，在重新启动 DaoApi 前执行 [预算迁移](docs/dev-ops/mysql/migrations/migration_20261211_api_key_budgets.sql)。
+
+```bash
+mysql --default-character-set=utf8mb4 -u root -p daoapi < docs/dev-ops/mysql/migrations/migration_20261211_api_key_budgets.sql
+```
+
+旧版项目如需移除 Agent、知识库和 Wiki 历史表，请先备份并审阅 [可选清理脚本](docs/dev-ops/mysql/migrations/migration_20261124_gateway_only.sql)。应用不会自动执行该脚本。
 
 ### 2. 配置本机数据库和管理台
 

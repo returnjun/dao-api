@@ -20,7 +20,7 @@ import java.util.function.Consumer;
 /**
  * 路由计划执行器 —— 对齐 Rust 版 core/plan_executor.rs 的设计。
  * <p>
- * 按计划顺序逐 attempt 执行；非流式失败（网络异常 / 5xx）自动切换下一个候选渠道；
+ * 按计划顺序逐 attempt 执行；非流式遇到网络异常、上游 429 或 5xx 时切换下一个候选渠道；
  * 流式仅在首块数据尚未发出前才允许切换（一旦开始向客户端输出即不可回退）。
  * 每次 attempt 前将 body.model 重写为该渠道映射后的上游模型，保证 model_mapping 真正生效。
  *
@@ -41,12 +41,12 @@ public class PlanExecutor {
         this.billing = billing;
     }
 
-    /** 是否允许切换到下一个候选渠道：网络异常或 5xx 视为渠道级故障；4xx 属于请求问题，不重试 */
+    /** 上游限流或额度耗尽只影响当前渠道，可以尝试路由计划中的下一项。 */
     private boolean isRetryable(ProxyResponseEntity response) {
         if (response == null || !response.isSuccess()) {
             if (response == null) return true;
             int code = response.getStatusCode();
-            return code == 0 || code >= 500;
+            return code == 0 || code == 429 || code >= 500;
         }
         return false;
     }
@@ -54,7 +54,7 @@ public class PlanExecutor {
     /**
      * 非流式执行：逐 attempt 尝试，直到成功或候选耗尽。
      * <p>
-     * 返回值语义：优先返回首个成功响应；遇到 4xx 等不可重试失败立即透传；
+     * 返回值语义：优先返回首个成功响应；遇到其他 4xx 等不可重试失败立即返回；
      * 候选耗尽则返回最后一次可重试的失败响应（保留上游原始错误信息便于排查），
      * 若从未产生过任何响应（如所有渠道都缺少适配器）则构造 502 兜底。
      */

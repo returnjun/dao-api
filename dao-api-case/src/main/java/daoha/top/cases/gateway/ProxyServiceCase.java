@@ -13,8 +13,8 @@ import daoha.top.domain.channel.service.IDispatcher;
 import daoha.top.domain.gateway.model.entity.ProxyRequestEntity;
 import daoha.top.domain.gateway.model.entity.ProxyResponseEntity;
 import daoha.top.domain.gateway.model.entity.SemanticCacheEntity;
-import daoha.top.domain.gateway.model.valobj.BillingQuote;
 import daoha.top.domain.gateway.model.valobj.ModelTestTypeVO;
+import daoha.top.domain.gateway.model.valobj.UpstreamHttpException;
 import daoha.top.domain.gateway.service.IGatewayService;
 import daoha.top.domain.gateway.service.billing.BillingException;
 import daoha.top.domain.gateway.service.billing.BillingService;
@@ -368,8 +368,7 @@ public class ProxyServiceCase implements IProxyService {
      *       同时缓冲前 64KB 用于落日志的 response_choices；</li>
      *   <li>通过 onChannelSelected 回调捕获实际选中的渠道元数据——渠道选择
      *       发生在转发过程中，日志必须等回调触发才能补齐归属；</li>
-     *   <li>onComplete/onError 中统一落日志（成功 200 / 失败 502）、补发
-     *       [DONE] 结束帧，并在成功时按次累计配额（流式拿不到精确 token 数）。</li>
+     *   <li>首个分片发出前可切换渠道或返回 HTTP 错误；开始输出后按 SSE 收尾并记录结果。</li>
      * </ul>
      */
     @Override
@@ -438,10 +437,8 @@ public class ProxyServiceCase implements IProxyService {
                 .headers(headers)
                 .build();
 
-        BillingQuote quote;
         try {
-            quote = billing.quote(streamKeyEntity, proxyRequest, request.getServletPath());
-            proxyRequest.setBillingQuote(quote);
+            proxyRequest.setBillingQuote(billing.quote(streamKeyEntity, proxyRequest, request.getServletPath()));
         } catch (BillingException e) {
             writeStreamRequestError(response, e.status(), e.getMessage(), e.type());
             return;
@@ -467,8 +464,7 @@ public class ProxyServiceCase implements IProxyService {
             response.setHeader("Connection", "keep-alive");
             StringBuilder responseBuffer = new StringBuilder();
             PrintWriter writer = response.getWriter();
-            // 预算校验可能在每次渠道尝试前拒绝，等到有 SSE 数据后再提交响应。
-            if (quote == null || !quote.limited()) response.flushBuffer();
+            // 由首个 SSE 分片提交响应，候选耗尽时才能保留实际的 HTTP 错误状态。
 
             // onChunk：写 SSE 帧 + 缓冲响应（上限 64KB，防止大响应撑爆日志）；checkError 探测客户端断连
             proxyService.forwardStream(proxyRequest,
@@ -483,11 +479,13 @@ public class ProxyServiceCase implements IProxyService {
                         }
                     },
                     error -> {
-                        if (error instanceof BillingException e && !response.isCommitted()) {
+                        boolean committed = response.isCommitted();
+                        if (error instanceof BillingException e && !committed) {
                             writeStreamRequestError(response, e.status(), e.getMessage(), e.type());
                             return;
                         }
-                        // 中途出错：以 502 落日志（含已收到的部分响应），并补发 [DONE] 让客户端正常收尾
+                        int status = !committed && error instanceof UpstreamHttpException upstream
+                                ? upstream.status() : 502;
                         log.error("Stream error", error);
                         long dur = System.currentTimeMillis() - start;
                         ProxyResponseEntity meta = channelMeta[0];
@@ -495,11 +493,15 @@ public class ProxyServiceCase implements IProxyService {
                                 java.util.UUID.randomUUID().toString().replace("-", ""),
                                 finalApiKey, meta != null ? meta.getChannelId() : null, meta != null ? meta.getChannelName() : null,
                                 finalModel, meta != null ? meta.getUpstreamModel() : null, finalProtocol, true,
-                                502, 0, 0, 0, dur,
+                                status, 0, 0, 0, dur,
                                 finalScanResult, finalClientIp, finalBody,
                                 responseBuffer.length() > 0 ? responseBuffer.toString() : null,
                                 error.getMessage(), meta != null && meta.isRetry()
                         ));
+                        if (!committed) {
+                            writeStreamRequestError(response, status, error.getMessage(), "upstream_error");
+                            return;
+                        }
                         try {
                             if (!writer.checkError()) {
                                 writer.write("data: [DONE]\n\n");
@@ -539,7 +541,7 @@ public class ProxyServiceCase implements IProxyService {
         }
     }
 
-    /** 在建立 SSE 连接之前返回请求校验错误。 */
+    /** 在提交 SSE 响应前返回 JSON 错误。 */
     private void writeStreamRequestError(HttpServletResponse response, int status, String message, String type) {
         try {
             response.setStatus(status);

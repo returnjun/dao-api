@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="daoha.top.infrastructure.dao.IAuditEventDao">
+    <resultMap id="auditEvent" type="daoha.top.domain.security.model.valobj.AuditEvent">
+        <constructor>
+            <arg column="created_at" javaType="java.lang.String"/>
+            <arg column="actor" javaType="java.lang.String"/>
+            <arg column="action" javaType="java.lang.String"/>
+            <arg column="target" javaType="java.lang.String"/>
+            <arg column="result" javaType="java.lang.String"/>
+            <arg column="trace_id" javaType="java.lang.String"/>
+            <arg column="client_ip" javaType="java.lang.String"/>
+            <arg column="detail" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+
+    <insert id="insert" timeout="3">
+        INSERT INTO audit_events (actor, `action`, target, result, trace_id, client_ip, detail)
+        VALUES (#{actor}, #{action}, #{target}, #{result}, #{traceId}, #{clientIp}, #{detail})
+    </insert>
+
+    <select id="list" resultMap="auditEvent">
+        SELECT created_at, actor, `action`, target, result, trace_id, client_ip, detail
+        FROM audit_events ORDER BY id DESC LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM audit_events
+    </select>
+</mapper>

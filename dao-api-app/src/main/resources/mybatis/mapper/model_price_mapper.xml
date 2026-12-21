@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="daoha.top.infrastructure.dao.IModelPriceDao">
+    <resultMap id="price" type="daoha.top.domain.gateway.model.valobj.ModelPrice">
+        <constructor>
+            <idArg column="model" javaType="java.lang.String"/>
+            <arg column="input_usd_per_million" javaType="java.math.BigDecimal"/>
+            <arg column="output_usd_per_million" javaType="java.math.BigDecimal"/>
+            <arg column="max_input_tokens" javaType="java.lang.Integer"/>
+            <arg column="max_output_tokens" javaType="java.lang.Integer"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="columns">model, input_usd_per_million, output_usd_per_million, max_input_tokens, max_output_tokens</sql>
+
+    <select id="getModelPrice" resultMap="price">
+        SELECT <include refid="columns"/> FROM model_prices WHERE model = #{model}
+    </select>
+
+    <select id="listModelPrices" resultMap="price">
+        SELECT <include refid="columns"/> FROM model_prices ORDER BY model
+    </select>
+
+    <insert id="saveModelPrice" parameterType="daoha.top.domain.gateway.model.valobj.ModelPrice">
+        INSERT INTO model_prices (<include refid="columns"/>)
+        VALUES (#{model}, #{inputUsdPerMillion}, #{outputUsdPerMillion}, #{maxInputTokens}, #{maxOutputTokens})
+        ON DUPLICATE KEY UPDATE
+            input_usd_per_million = VALUES(input_usd_per_million),
+            output_usd_per_million = VALUES(output_usd_per_million),
+            max_input_tokens = VALUES(max_input_tokens),
+            max_output_tokens = VALUES(max_output_tokens)
+    </insert>
+</mapper>

@@ -1,0 +1,40 @@
+.test-controls { padding: 18px 20px; margin-bottom: 16px; }
+.test-fields { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 16px; margin-bottom: 10px; }
+.test-fields label { min-width: 0; }
+#model-test-stats:not(:empty) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);
+  color: var(--muted-foreground); font-size: 13px; font-variant-numeric: tabular-nums;
+}
+#model-test-stats progress { flex: 1; min-width: 90px; height: 8px; accent-color: var(--primary); }
+.test-list { overflow: hidden; }
+.test-list .table { min-width: 700px; }
+.test-list .table td { overflow-wrap: anywhere; }
+@media (min-width: 681px) {
+  .test-list .table td:first-child:not([colspan]) { width: 30%; }
+  .test-list .table td:nth-child(2) { width: 24%; }
+}
+.test-list .table strong { font-weight: 600; margin-right: 8px; }
+.test-list .table .input-hint { margin-top: 3px; }
+.test-list .test-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.test-list .table :is(th,td):last-child:not([colspan]) { text-align: right; }
+.test-confirm { overflow-wrap: anywhere; line-height: 1.7; }
+.test-confirm + .modal-actions { padding-top: 16px; }
+@media (max-width: 1100px) {
+  .test-list .table :is(th,td) { padding-inline: 10px; }
+}
+@media (max-width: 680px) {
+  .test-controls { padding: 14px; }
+  .test-fields { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .test-fields label:first-child, #model-test-stats span:first-child { grid-column: 1/-1; width: 100%; }
+  .test-list .table, .test-list tbody { display: block; min-width: 0; }
+  .test-list .table thead { display: none; }
+  .test-list .table tr { display: grid; grid-template-columns: minmax(0,1fr) auto; padding: 14px; gap: 8px; }
+  .test-list .table tr + tr { border-top: 1px solid var(--border); }
+  .test-list .table tr td { padding: 0; border: 0; align-self: center; }
+  .test-list td:nth-child(2) { grid-column: 1/-1; color: var(--muted-foreground); }
+  .test-list td:nth-child(2)::before { content: "建议协议 · "; }
+  .test-list td:last-child:not([colspan]) { grid-area: 1/2; }
+  .test-list .test-time { text-align: right; }
+  .test-list [colspan] { grid-column: 1/-1; }
+}

@@ -1,10 +1,11 @@
 const state = {
+  consoleConfig: null,
   activeTab: 'dashboard',
   expandedLogId: null,
   keyVisible: {},
   usageProtocol: 'chat',
   usageLang: 'curl',
-  modelTests: {channelId:'', type:'chat', channels:[], resultsByChannel:new Map(), loading:false, error:'', batch:null},
+  modelTests: {channelId:'', type:'auto', search:'', channels:[], resultsByChannel:new Map(), loading:false, error:'', batch:null},
   overview: {measure:'durationMs', loading:false, error:'', updatedAt:null, revision:0},
   loading: {},
   data: {

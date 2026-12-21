@@ -1,168 +1,54 @@
 package daoha.top.domain.security.service.scanner;
 
+import com.google.re2j.Pattern;
 
-import daoha.top.domain.security.model.entity.SecurityFindingEntity;
-
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
-/**
- * @author daohaha
- */
+import static daoha.top.domain.security.service.scanner.ScanRule.builtin;
+
 public class NetworkScanner implements ISubScanner {
+    private static final String METADATA = "169\\.254\\.169\\.254";
+    private static final String PROBE = "(?:ifconfig\\.me|icanhazip\\.com|ipinfo\\.io|checkip\\.amazonaws\\.com)";
+    private static final String URL = "(?i)https?://";
+    private static final String TAIL = "[^\\s\"'<>]";
+    private static final String OCTET = "(?:25[0-5]|2[0-4][0-9]|[01]?[0-9]?[0-9])";
+    private static final Pattern SPECIAL = Pattern.compile("(?i)\\b(?:" + PROBE + "|" + METADATA + ")\\b");
+    private static final Set<String> LOCAL = Set.of("127.0.0.1", "0.0.0.0");
 
-    private static final String CATEGORY = "network";
+    private static final List<ScanRule> RULES = List.of(
+            builtin("network", "network_metadata_service", "云元数据服务地址", "链接包含云元数据服务地址。",
+                    URL + TAIL + "*\\b" + METADATA + "\\b" + TAIL + "*", "critical"),
+            builtin("network", "network_probe_url", "网络探测链接", "链接包含公网地址查询服务。",
+                    URL + TAIL + "*\\b" + PROBE + "\\b" + TAIL + "*", "high"),
+            builtin("network", "network_url", "外部链接", "发现 HTTP 或 HTTPS 链接。", URL + TAIL + "+", "low"),
+            builtin("network", "network_metadata_ip", "云元数据服务 IP", "发现云元数据服务 IP。",
+                    "\\b" + METADATA + "\\b", "critical"),
+            builtin("network", "network_ip", "IP 地址", "发现 IPv4 地址。",
+                    "\\b(?:" + OCTET + "\\.){3}" + OCTET + "\\b", "low"),
+            builtin("network", "network_probe_domain", "网络探测域名", "发现公网地址查询服务域名。",
+                    "(?i)\\b" + PROBE + "\\b", "high"),
+            builtin("network", "network_domain", "外部域名", "发现外部域名。",
+                    "(?i)\\b[a-z0-9.-]+\\.(com|net|org|io|cn|ru|me|tk|xyz|top)\\b", "low")
+    );
 
-    // 排除的 benign IP
-    private static final Set<String> BENIGN_IPS = new HashSet<>();
-    static {
-        BENIGN_IPS.add("127.0.0.1");
-        BENIGN_IPS.add("0.0.0.0");
-        BENIGN_IPS.add("localhost");
+    // 专项规则已覆盖的值不再按通用地址计分。证据和描述均不包含真实地址。
+    static boolean accept(String ruleId, String text, int start, int end) {
+        if (!"network_url".equals(ruleId)
+                && (start >= 3 && text.startsWith("://", start - 3) || start > 0 && text.charAt(start - 1) == '@')) {
+            return false;
+        }
+        return switch (ruleId) {
+            case "network_url", "network_domain", "network_ip" -> {
+                String value = text.substring(start, end);
+                yield !LOCAL.contains(value) && !SPECIAL.matcher(value).find();
+            }
+            default -> true;
+        };
     }
-
-    // 探测类域名/URL
-    private static final Set<String> PROBE_PATTERNS = new HashSet<>();
-    static {
-        PROBE_PATTERNS.add("ifconfig.me");
-        PROBE_PATTERNS.add("icanhazip.com");
-        PROBE_PATTERNS.add("ipinfo.io");
-        PROBE_PATTERNS.add("checkip.amazonaws.com");
-    }
-
-    // IP 地址正则
-    private static final Pattern IP_PATTERN =
-            Pattern.compile("\\b(\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3})\\b");
-
-    // 域名正则
-    private static final Pattern DOMAIN_PATTERN =
-            Pattern.compile("\\b[a-zA-Z0-9.-]+\\.(com|net|org|io|cn|ru|me|tk|xyz|top)\\b");
-
-    // URL 正则
-    private static final Pattern URL_PATTERN =
-            Pattern.compile("https?://[^\\s\"'<>]+");
-
-    // 元数据服务 IP
-    private static final String METADATA_IP = "169.254.169.254";
 
     @Override
-    public List<SecurityFindingEntity> scan(String text, String jsonPath, String phase) {
-        List<SecurityFindingEntity> findings = new ArrayList<>();
-        if (text == null || text.isEmpty()) {
-            return findings;
-        }
-
-        // 1. URL 扫描
-        Matcher urlMatcher = URL_PATTERN.matcher(text);
-        while (urlMatcher.find()) {
-            String matched = urlMatcher.group();
-            // 检查是否是探测类 URL
-            boolean isProbe = false;
-            for (String probe : PROBE_PATTERNS) {
-                if (matched.contains(probe)) {
-                    isProbe = true;
-                    break;
-                }
-            }
-            // 检查是否包含元数据 IP
-            boolean isMetadata = matched.contains(METADATA_IP);
-
-            String severity = isMetadata ? "critical" : (isProbe ? "high" : "low");
-            String ruleId = isMetadata ? "network_metadata_service" :
-                    (isProbe ? "network_probe_url" : "network_url");
-            String title = isMetadata ? "Cloud Metadata Service URL" :
-                    (isProbe ? "Network Probe URL" : "External URL");
-            String desc = isMetadata ?
-                    "Detected URL referencing cloud metadata service (169.254.169.254). This can leak instance credentials." :
-                    (isProbe ?
-                            "Detected URL to a network probing service that reveals public IP addresses." :
-                            "Detected external URL in the content.");
-
-            findings.add(buildFinding(ruleId, severity, title, desc, matched, jsonPath, phase));
-        }
-
-        // 2. IP 地址扫描
-        Matcher ipMatcher = IP_PATTERN.matcher(text);
-        while (ipMatcher.find()) {
-            String matched = ipMatcher.group(1);
-
-            // 跳过 benign IP（但元数据 IP 不跳过）
-            if (BENIGN_IPS.contains(matched) && !matched.equals(METADATA_IP)) {
-                continue;
-            }
-
-            if (matched.equals(METADATA_IP)) {
-                findings.add(buildFinding(
-                        "network_metadata_ip",
-                        "critical",
-                        "Cloud Metadata Service IP",
-                        "Detected cloud metadata service IP (169.254.169.254). Accessing this can leak instance credentials.",
-                        matched, jsonPath, phase));
-            } else {
-                findings.add(buildFinding(
-                        "network_ip",
-                        "low",
-                        "IP Address",
-                        "Detected IP address: " + matched,
-                        matched, jsonPath, phase));
-            }
-        }
-
-        // 3. 域名扫描
-        Matcher domainMatcher = DOMAIN_PATTERN.matcher(text);
-        while (domainMatcher.find()) {
-            String matched = domainMatcher.group();
-
-            // 检查是否是探测类域名
-            boolean isProbe = false;
-            for (String probe : PROBE_PATTERNS) {
-                if (matched.contains(probe)) {
-                    isProbe = true;
-                    break;
-                }
-            }
-
-            if (isProbe) {
-                findings.add(buildFinding(
-                        "network_probe_domain",
-                        "high",
-                        "Network Probe Domain",
-                        "Detected domain used for network probing: " + matched,
-                        matched, jsonPath, phase));
-            } else {
-                findings.add(buildFinding(
-                        "network_domain",
-                        "low",
-                        "External Domain",
-                        "Detected external domain: " + matched,
-                        matched, jsonPath, phase));
-            }
-        }
-
-        return findings;
-    }
-
-    private SecurityFindingEntity buildFinding(String ruleId, String severity, String title,
-                                                String description, String evidence,
-                                                String jsonPath, String phase) {
-        return SecurityFindingEntity.builder()
-                .id(UUID.randomUUID().toString())
-                .phase(phase)
-                .category(CATEGORY)
-                .ruleId(ruleId)
-                .severity(severity)
-                .title(title)
-                .description(description)
-                .location(jsonPath)
-                .evidenceMasked(SecurityScanner.maskEvidence(evidence))
-                .evidenceHash(SecurityScanner.hashEvidence(evidence))
-                .action("warn")
-                .createdAt(java.time.Instant.now().toString())
-                .build();
+    public List<ScanRule> rules() {
+        return RULES;
     }
 }

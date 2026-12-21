@@ -106,15 +106,22 @@ async function showAccount() {
 }
 
 function initConsole() {
-  const endpoint = location.origin + '/v1';
   document.getElementById('menuToggle').innerHTML = I.menu;
   document.getElementById('searchIcon').innerHTML = I.search;
   document.getElementById('endpointIcon').innerHTML = I.usage;
-  document.getElementById('endpointUrl').append(location.origin, document.createElement('wbr'), '/v1');
   document.getElementById('logoutBtn').innerHTML = I.logout + '退出登录';
   const copy = document.getElementById('copyEndpoint');
   copy.innerHTML = I.copy + '复制地址';
-  copy.addEventListener('click', () => copyText(endpoint));
+  loadConsoleConfig().then(config => {
+    state.consoleConfig = config;
+    if (config?.privateMode) document.getElementById('endpointLabel').textContent = '容器接入地址';
+    document.getElementById('endpointUrl').textContent = config?.gatewayBaseUrl || '暂时无法获取地址';
+    if (config) {
+      copy.disabled = false;
+      copy.addEventListener('click', () => copyText(config.gatewayBaseUrl));
+    }
+    if (state.activeTab === 'usage') loadUsageData();
+  });
   mobileNav.addEventListener('change', () => setSidebar(false));
   document.getElementById('modalOverlay').addEventListener('click', event => {
     if (event.target === event.currentTarget) closeModal();

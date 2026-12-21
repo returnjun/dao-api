@@ -8,6 +8,7 @@ import daoha.top.domain.channel.model.valobj.DispatchResultVO;
 import daoha.top.domain.channel.model.valobj.RoutePlanVO;
 import daoha.top.domain.gateway.model.entity.ProxyRequestEntity;
 import daoha.top.domain.gateway.model.entity.ProxyResponseEntity;
+import daoha.top.domain.gateway.model.valobj.UpstreamHttpException;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -272,8 +273,11 @@ class PlanExecutorTest {
                 s -> {}, errors::add, () -> {});
 
         assertEquals(1, errors.size());
-        // 所有候选在首块前失败：上抛最后一个 attempt 的错误
-        assertTrue(errors.get(0).getMessage().contains("connection refused"));
+        assertEquals(2, adaptor.streamCalls.get());
+        UpstreamHttpException failure = assertInstanceOf(UpstreamHttpException.class, errors.get(0));
+        assertEquals(502, failure.status());
+        assertEquals("invalid_stream", failure.errorCode());
+        assertFalse(failure.getMessage().contains("connection refused"));
     }
 
     /** 测试用例：onChannelSelected 回调上报实际选中渠道（含映射后的上游模型、retry=false）。 */

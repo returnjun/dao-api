@@ -3,539 +3,367 @@ package daoha.top.domain.protocol.service.protocol;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson.parser.Feature;
+import com.alibaba.fastjson.serializer.SerializerFeature;
+import com.fasterxml.jackson.core.JsonFactory;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonToken;
+import com.fasterxml.jackson.core.StreamReadFeature;
 
-import java.util.ArrayList;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
-/**
- * @author daohaha
- */
+/** Messages 与 Chat Completions 间的显式转换。仅在上游使用 Chat 时调用。 */
 public class AnthropicConverter {
+    private static final JsonFactory ARGUMENTS = JsonFactory.builder()
+            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
+    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/gif", "image/webp");
+    private static final Set<String> REQUEST_FIELDS = Set.of("model", "messages", "system", "max_tokens", "stream",
+            "temperature", "top_p", "stop_sequences", "tools", "tool_choice", "metadata", "cache_control", "thinking");
 
-    /**
-     * 将 Anthropic Messages 请求转为 OpenAI Chat Completions 格式
-     * <p>
-     * 转换逻辑：
-     * 1. system 字段 (string 或 array) → 提取为 system message 放到 messages 开头
-     * 2. messages 中 content 如果是 array，解析 text/tool_use/tool_result/thinking blocks
-     * 3. tool_use → assistant message with tool_calls
-     * 4. tool_result → tool message
-     * 5. thinking → 提取文本
-     * 6. max_tokens 直接传递
-     * 7. stop_sequences → stop
-     * 8. tools: Anthropic {name, description, input_schema} → OpenAI {type: function, function: {name, description, parameters}}
-     * 9. tool_choice: {type: auto/any/tool} → "auto"/"required"/{type: function, function: {name}}
-     * 10. type "custom" 或无 type → function tool; 其他 type (web_search 等) → 跳过
-     *
-     * @param body Anthropic Messages 请求体 JSON 字符串
-     * @return OpenAI Chat Completions 请求体 JSON 字符串
-     */
     public static String anthropicToOpenai(String body) {
-        JSONObject anthropicBody = JSON.parseObject(body);
-
-        String model = anthropicBody.getString("model");
-        if (model == null) {
-            model = "";
-        }
-
-        Object messagesObj = anthropicBody.get("messages");
-        JSONArray messages = messagesObj instanceof JSONArray ? (JSONArray) messagesObj : new JSONArray();
-
-        Long maxTokensVal = anthropicBody.getLong("max_tokens");
-        long maxTokens = maxTokensVal != null ? maxTokensVal : 4096L;
-        Boolean streamVal = anthropicBody.getBoolean("stream");
-        boolean stream = streamVal != null ? streamVal : false;
-
-        // Extract system message and prepend it
-        String system = extractSystem(anthropicBody);
-
-        // Convert Anthropic message content (array format) to OpenAI string format
-        JSONArray openaiMessages = convertAnthropicMessagesToOpenai(messages, system);
-
-        JSONObject openaiBody = new JSONObject();
-        openaiBody.put("model", model);
-        openaiBody.put("messages", openaiMessages);
-        openaiBody.put("max_tokens", maxTokens);
-        openaiBody.put("stream", stream);
-
-        // Pass through temperature
-        if (anthropicBody.containsKey("temperature")) {
-            openaiBody.put("temperature", anthropicBody.get("temperature"));
-        }
-        // Pass through top_p
-        if (anthropicBody.containsKey("top_p")) {
-            openaiBody.put("top_p", anthropicBody.get("top_p"));
-        }
-        // Pass through top_k
-        if (anthropicBody.containsKey("top_k")) {
-            openaiBody.put("top_k", anthropicBody.get("top_k"));
-        }
-        // stop_sequences → stop
-        if (anthropicBody.containsKey("stop_sequences")) {
-            openaiBody.put("stop", anthropicBody.get("stop_sequences"));
-        }
-        // Note: thinking field is not forwarded to OpenAI API since most providers don't support it.
-
-        // Convert Anthropic tools to OpenAI tools format
-        convertAnthropicTools(anthropicBody, openaiBody);
-
-        // Convert tool_choice
-        convertAnthropicToolChoice(anthropicBody, openaiBody);
-
-        return openaiBody.toJSONString();
+        JSONObject input = parse(body, "messages");
+        input.putIfAbsent("max_tokens", 4096);
+        return encode(toChat(input));
     }
 
-    /**
-     * 将 OpenAI Chat Completions 响应转回 Anthropic Messages 格式
-     * <p>
-     * 转换逻辑：
-     * 1. choices[0].message.content → text content block
-     * 2. choices[0].message.tool_calls → tool_use content blocks
-     * 3. finish_reason: stop→end_turn, length→max_tokens, tool_calls→tool_use
-     * 4. usage: prompt_tokens→input_tokens, completion_tokens→output_tokens
-     *
-     * @param openaiResponse OpenAI Chat Completions 响应体 JSON 字符串
-     * @param model          模型名称
-     * @return Anthropic Messages 响应体 JSON 字符串
-     */
     public static String openaiToAnthropic(String openaiResponse, String model) {
-        JSONObject openaiResp = JSON.parseObject(openaiResponse);
-
-        JSONArray choices = openaiResp.getJSONArray("choices");
-        JSONObject choice = (choices != null && !choices.isEmpty()) ? choices.getJSONObject(0) : null;
-
-        JSONObject message = choice != null ? choice.getJSONObject("message") : null;
-
-        String contentText = message != null ? message.getString("content") : "";
-        if (contentText == null) {
-            contentText = "";
-        }
-
-        String finishReason = choice != null ? choice.getString("finish_reason") : "stop";
-        if (finishReason == null) {
-            finishReason = "stop";
-        }
-
-        String stopReason;
-        switch (finishReason) {
-            case "stop":
-                stopReason = "end_turn";
-                break;
-            case "length":
-                stopReason = "max_tokens";
-                break;
-            case "tool_calls":
-                stopReason = "tool_use";
-                break;
-            default:
-                stopReason = "end_turn";
-                break;
-        }
-
-        JSONObject usage = openaiResp.getJSONObject("usage");
-        long inputTokens = usage != null ? usage.getLongValue("prompt_tokens") : 0L;
-        long outputTokens = usage != null ? usage.getLongValue("completion_tokens") : 0L;
-
-        // Build content array: text blocks + tool_use blocks
-        JSONArray contentBlocks = new JSONArray();
-
-        // Add text block if present
-        if (!contentText.isEmpty()) {
-            JSONObject textBlock = new JSONObject();
-            textBlock.put("type", "text");
-            textBlock.put("text", contentText);
-            contentBlocks.add(textBlock);
-        }
-
-        // Add tool_use blocks for tool_calls
-        JSONArray toolCalls = message != null ? message.getJSONArray("tool_calls") : null;
-        if (toolCalls != null) {
-            for (int i = 0; i < toolCalls.size(); i++) {
-                JSONObject tc = toolCalls.getJSONObject(i);
-                String id = tc.getString("id");
-                if (id == null) {
-                    id = "";
-                }
-                JSONObject func = tc.getJSONObject("function");
-                String name = func != null ? func.getString("name") : "";
-                if (name == null) {
-                    name = "";
-                }
-                String argumentsStr = func != null ? func.getString("arguments") : "{}";
-                if (argumentsStr == null || argumentsStr.isEmpty()) {
-                    argumentsStr = "{}";
-                }
-
-                Object input;
-                try {
-                    input = JSON.parse(argumentsStr);
-                } catch (Exception e) {
-                    input = new JSONObject();
-                }
-
-                JSONObject toolUseBlock = new JSONObject();
-                toolUseBlock.put("type", "tool_use");
-                toolUseBlock.put("id", id);
-                toolUseBlock.put("name", name);
-                toolUseBlock.put("input", input);
-                contentBlocks.add(toolUseBlock);
-            }
-        }
-
-        // If no content blocks at all, add empty text
-        if (contentBlocks.isEmpty()) {
-            JSONObject emptyText = new JSONObject();
-            emptyText.put("type", "text");
-            emptyText.put("text", "");
-            contentBlocks.add(emptyText);
-        }
-
-        // Build response
-        String id = openaiResp.getString("id");
-        if (id == null || id.isEmpty()) {
-            id = "msg_" + UUID.randomUUID().toString().replace("-", "");
-        }
-
-        JSONObject response = new JSONObject();
-        response.put("id", id);
-        response.put("type", "message");
-        response.put("role", "assistant");
-        response.put("model", model);
-        response.put("content", contentBlocks);
-        response.put("stop_reason", stopReason);
-
-        JSONObject usageObj = new JSONObject();
-        usageObj.put("input_tokens", inputTokens);
-        usageObj.put("output_tokens", outputTokens);
-        response.put("usage", usageObj);
-
-        return response.toJSONString();
+        return encode(fromChat(parse(openaiResponse, "choices"), model));
     }
 
-    // ==================== Private Helper Methods ====================
-
-    /**
-     * 提取 system 字段（支持 string 或 array 格式）
-     */
-    private static String extractSystem(JSONObject anthropicBody) {
-        if (!anthropicBody.containsKey("system")) {
-            return null;
-        }
-        Object systemObj = anthropicBody.get("system");
-        if (systemObj instanceof String) {
-            String s = (String) systemObj;
-            return s.isEmpty() ? null : s;
-        }
-        if (systemObj instanceof JSONArray) {
-            JSONArray arr = (JSONArray) systemObj;
-            List<String> texts = new ArrayList<>();
-            for (int i = 0; i < arr.size(); i++) {
-                JSONObject block = arr.getJSONObject(i);
-                if (block != null) {
-                    String text = block.getString("text");
-                    if (text != null) {
-                        texts.add(text);
-                    }
-                }
+    /** 不修改客户端请求。metadata、缓存提示、鉴权信息均不跨供应商转发。 */
+    public static JSONObject toChat(JSONObject input) {
+        if (input == null) throw invalid("messages");
+        if (input.get("thinking") != null &&
+                !"disabled".equals(object(input.get("thinking"), "thinking").get("type"))) throw invalid("thinking");
+        for (String field : input.keySet()) {
+            if (!REQUEST_FIELDS.contains(field) && input.get(field) != null) {
+                // 扩展字段名也可能含用户数据，错误只返回已知参数。
+                throw invalid(switch (field) {
+                    case "top_k", "output_config", "output_format", "mcp_servers", "context_management",
+                         "container", "service_tier" -> field;
+                    default -> "request";
+                });
             }
-            String joined = String.join("", texts);
-            return joined.isEmpty() ? null : joined;
         }
-        return null;
+        JSONObject result = new JSONObject(true);
+        result.put("model", required(input, "model"));
+        result.put("max_tokens", limit(input.get("max_tokens")));
+        boolean stream = flag(input, "stream");
+        result.put("stream", stream);
+        if (stream) result.put("stream_options", Map.of("include_usage", true));
+        for (String field : List.of("temperature", "top_p")) {
+            if (input.get(field) == null) continue;
+            if (!(input.get(field) instanceof Number)) throw invalid(field);
+            result.put(field, input.get(field));
+        }
+        if (input.get("stop_sequences") != null) {
+            List<?> sequences = array(input.get("stop_sequences"), "stop_sequences");
+            if (sequences.size() > 4 || sequences.stream().anyMatch(s -> !(s instanceof String t) || t.isEmpty()))
+                throw invalid("stop_sequences");
+            if (!sequences.isEmpty()) result.put("stop", sequences);
+        }
+        result.put("messages", messages(input));
+        tools(input, result);
+        return result;
     }
 
-    /**
-     * 将 Anthropic messages 数组转为 OpenAI messages 数组
-     * 处理 text, tool_use (assistant), tool_result (user), thinking, image 等 content block 类型
-     */
-    private static JSONArray convertAnthropicMessagesToOpenai(JSONArray messages, String system) {
-        JSONArray msgs = new JSONArray();
-
-        // Prepend system message if present
-        if (system != null && !system.isEmpty()) {
-            JSONObject sysMsg = new JSONObject();
-            sysMsg.put("role", "system");
-            sysMsg.put("content", system);
-            msgs.add(sysMsg);
+    private static JSONArray messages(JSONObject input) {
+        JSONArray result = new JSONArray();
+        if (input.get("system") != null) {
+            String system = text(input.get("system"), "system");
+            if (!system.isEmpty()) result.add(Map.of("role", "system", "content", system));
         }
-
-        if (messages == null) {
-            return msgs;
-        }
-
-        for (int i = 0; i < messages.size(); i++) {
-            JSONObject msg = messages.getJSONObject(i);
-            if (msg == null) {
+        List<?> turns = array(input.get("messages"), "messages");
+        if (turns.isEmpty()) throw invalid("messages");
+        Set<String> pending = new HashSet<>();
+        for (Object turn : turns) {
+            JSONObject message = object(turn, "messages");
+            String role = required(message, "role");
+            boolean user = "user".equals(role);
+            if (!user && (!"assistant".equals(role) || !pending.isEmpty())) throw invalid("messages");
+            Object content = message.get("content");
+            if (content instanceof String plain) {
+                if (!pending.isEmpty()) throw invalid("messages");
+                result.add(Map.of("role", role, "content", plain));
                 continue;
             }
-            String role = msg.getString("role");
-            if (role == null || role.isEmpty()) {
-                role = "user";
+
+            List<?> blocks = array(content, "messages");
+            if (blocks.isEmpty()) throw invalid("messages");
+            JSONArray parts = new JSONArray();
+            JSONArray calls = new JSONArray();
+            boolean hasImage = false;
+            for (Object item : blocks) {
+                JSONObject block = object(item, "messages");
+                switch (required(block, "type")) {
+                    case "text" -> parts.add(Map.of("type", "text", "text", string(block.get("text"), "messages")));
+                    case "image" -> {
+                        if (!user) throw invalid("messages");
+                        hasImage = true;
+                        parts.add(Map.of("type", "image_url", "image_url", Map.of("url", image(block))));
+                    }
+                    case "tool_use" -> {
+                        String id = required(block, "id");
+                        if (user || !pending.add(id)) throw invalid("messages");
+                        JSONObject args = object(block.get("input"), "messages");
+                        calls.add(Map.of("type", "function", "id", id,
+                                "function", Map.of("name", required(block, "name"), "arguments", encode(args))));
+                    }
+                    case "tool_result" -> {
+                        String id = required(block, "tool_use_id");
+                        if (!user || !pending.remove(id)) throw invalid("messages");
+                        String value = block.get("content") == null ? "" : text(block.get("content"), "messages");
+                        if (flag(block, "is_error")) value = encode(Map.of("is_error", true, "content", value));
+                        // Chat 要求工具结果紧跟对应的助手调用，用户附言必须放在所有结果之后。
+                        result.add(Map.of("role", "tool", "tool_call_id", id, "content", value));
+                    }
+                    default -> throw invalid("messages");
+                }
             }
-
-            Object contentObj = msg.get("content");
-
-            if (contentObj instanceof JSONArray) {
-                // Complex content: may contain text, tool_use, tool_result, thinking, image blocks
-                JSONArray contentArr = (JSONArray) contentObj;
-                List<String> textParts = new ArrayList<>();
-                List<JSONObject> toolCalls = new ArrayList<>();
-                List<JSONObject> toolResults = new ArrayList<>();
-
-                for (int j = 0; j < contentArr.size(); j++) {
-                    JSONObject block = contentArr.getJSONObject(j);
-                    if (block == null) {
-                        continue;
-                    }
-                    String blockType = block.getString("type");
-                    if (blockType == null) {
-                        blockType = "";
-                    }
-
-                    switch (blockType) {
-                        case "text": {
-                            String t = block.getString("text");
-                            if (t != null) {
-                                textParts.add(t);
-                            }
-                            break;
-                        }
-                        case "tool_use": {
-                            // Anthropic tool_use → OpenAI assistant tool_calls
-                            String id = block.getString("id");
-                            if (id == null) {
-                                id = "";
-                            }
-                            String name = block.getString("name");
-                            if (name == null) {
-                                name = "";
-                            }
-                            Object input = block.get("input");
-                            if (input == null) {
-                                input = new JSONObject();
-                            }
-                            String arguments = JSON.toJSONString(input);
-
-                            JSONObject toolCall = new JSONObject();
-                            toolCall.put("id", id);
-                            toolCall.put("type", "function");
-                            JSONObject funcObj = new JSONObject();
-                            funcObj.put("name", name);
-                            funcObj.put("arguments", arguments);
-                            toolCall.put("function", funcObj);
-                            toolCalls.add(toolCall);
-                            break;
-                        }
-                        case "thinking": {
-                            // Anthropic thinking block — extract text, include as text
-                            String t = block.getString("thinking");
-                            if (t != null) {
-                                textParts.add(t);
-                            }
-                            break;
-                        }
-                        case "image": {
-                            // Anthropic image block — skip for now
-                            // Future: convert to OpenAI image_url format
-                            break;
-                        }
-                        case "tool_result": {
-                            // Anthropic tool_result → OpenAI tool message
-                            String toolUseId = block.getString("tool_use_id");
-                            if (toolUseId == null) {
-                                toolUseId = "";
-                            }
-                            Object resultContentObj = block.get("content");
-                            String resultContent;
-                            if (resultContentObj instanceof JSONArray) {
-                                JSONArray rc = (JSONArray) resultContentObj;
-                                List<String> texts = new ArrayList<>();
-                                for (int k = 0; k < rc.size(); k++) {
-                                    JSONObject b = rc.getJSONObject(k);
-                                    if (b != null) {
-                                        String t = b.getString("text");
-                                        if (t != null) {
-                                            texts.add(t);
-                                        }
-                                    }
-                                }
-                                resultContent = String.join("", texts);
-                            } else if (resultContentObj instanceof String) {
-                                resultContent = (String) resultContentObj;
-                            } else {
-                                resultContent = "";
-                            }
-
-                            JSONObject toolResult = new JSONObject();
-                            toolResult.put("role", "tool");
-                            toolResult.put("tool_call_id", toolUseId);
-                            toolResult.put("content", resultContent);
-                            toolResults.add(toolResult);
-                            break;
-                        }
-                        default:
-                            // Unknown block type — skip
-                            break;
-                    }
-                }
-
-                if (!toolCalls.isEmpty()) {
-                    // Assistant message with tool_calls
-                    Object content = textParts.isEmpty() ? null : String.join("", textParts);
-                    JSONObject assistantMsg = new JSONObject();
-                    assistantMsg.put("role", role);
-                    assistantMsg.put("content", content);
-                    assistantMsg.put("tool_calls", new JSONArray(toolCalls));
-                    msgs.add(assistantMsg);
-                } else if (!toolResults.isEmpty()) {
-                    // Tool result messages (may be multiple)
-                    // If there's also text, add it as a preceding user message
-                    if (!textParts.isEmpty()) {
-                        JSONObject textMsg = new JSONObject();
-                        textMsg.put("role", role);
-                        textMsg.put("content", String.join("", textParts));
-                        msgs.add(textMsg);
-                    }
-                    for (JSONObject tr : toolResults) {
-                        msgs.add(tr);
-                    }
-                } else {
-                    // Plain text message
-                    JSONObject textMsg = new JSONObject();
-                    textMsg.put("role", role);
-                    textMsg.put("content", String.join("", textParts));
-                    msgs.add(textMsg);
-                }
-            } else if (contentObj instanceof String) {
-                // Simple string content
-                JSONObject simpleMsg = new JSONObject();
-                simpleMsg.put("role", role);
-                simpleMsg.put("content", contentObj);
-                msgs.add(simpleMsg);
-            } else {
-                // Fallback: pass content as-is
-                JSONObject fallbackMsg = new JSONObject();
-                fallbackMsg.put("role", role);
-                fallbackMsg.put("content", contentObj != null ? contentObj : "");
-                msgs.add(fallbackMsg);
+            if (user && !pending.isEmpty()) throw invalid("messages");
+            if (!parts.isEmpty() || !calls.isEmpty()) {
+                JSONObject out = new JSONObject(true);
+                out.put("role", role);
+                if (!parts.isEmpty()) out.put("content", hasImage ? parts : text(parts, "messages"));
+                if (!calls.isEmpty()) out.put("tool_calls", calls);
+                result.add(out);
             }
         }
-
-        return msgs;
+        if (!pending.isEmpty()) throw invalid("messages");
+        return result;
     }
 
-    /**
-     * 转换 Anthropic tools 为 OpenAI tools 格式
-     * Anthropic: {"name": "xxx", "description": "xxx", "input_schema": {...}}
-     * OpenAI: {"type": "function", "function": {"name": "xxx", "description": "xxx", "parameters": {...}}}
-     * type "custom" 或无 type → function tool; 其他 type (web_search 等) → 跳过
-     */
-    private static void convertAnthropicTools(JSONObject anthropicBody, JSONObject openaiBody) {
-        JSONArray tools = anthropicBody.getJSONArray("tools");
-        if (tools == null) {
-            return;
+    private static String text(Object content, String field) {
+        if (content instanceof String plain) return plain;
+        StringBuilder combined = new StringBuilder();
+        for (Object item : array(content, field)) {
+            JSONObject block = object(item, field);
+            if (!"text".equals(block.get("type"))) throw invalid(field);
+            combined.append(string(block.get("text"), field));
         }
+        return combined.toString();
+    }
 
-        JSONArray openaiTools = new JSONArray();
-        for (int i = 0; i < tools.size(); i++) {
-            JSONObject tool = tools.getJSONObject(i);
-            if (tool == null) {
-                continue;
-            }
-            // Get the tool type — Anthropic custom tools use "custom" or have no type field
-            String toolType = tool.getString("type");
-            if (toolType == null) {
-                toolType = "custom";
-            }
-
-            switch (toolType) {
-                case "custom":
-                case "": {
-                    // Standard function tools
-                    String name = tool.getString("name");
-                    if (name == null || name.isEmpty()) {
-                        continue;
-                    }
-                    String description = tool.getString("description");
-                    if (description == null) {
-                        description = "";
-                    }
-                    Object parameters = tool.get("input_schema");
-                    if (parameters == null) {
-                        parameters = new JSONObject();
-                    }
-
-                    JSONObject openaiTool = new JSONObject();
-                    openaiTool.put("type", "function");
-                    JSONObject funcObj = new JSONObject();
-                    funcObj.put("name", name);
-                    funcObj.put("description", description);
-                    funcObj.put("parameters", parameters);
-                    openaiTool.put("function", funcObj);
-                    openaiTools.add(openaiTool);
-                    break;
-                }
-                default:
-                    // Built-in tools (web_search_*, computer_*, bash_*, text_editor_*, etc.) — skip
-                    break;
+    /** 仅转换格式，不从网关发起图片下载。 */
+    private static String image(JSONObject block) {
+        JSONObject source = object(block.get("source"), "messages");
+        if ("base64".equals(source.get("type"))) {
+            String media = required(source, "media_type");
+            if (!IMAGE_TYPES.contains(media)) throw invalid("messages");
+            return "data:" + media + ";base64," + required(source, "data");
+        }
+        if ("url".equals(source.get("type"))) {
+            String value = required(source, "url");
+            try {
+                URI uri = URI.create(value);
+                if (uri.getHost() != null && uri.getRawUserInfo() == null &&
+                        ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme())))
+                    return value;
+            } catch (IllegalArgumentException ignored) {
+                // URI 异常可能包含请求正文。
             }
         }
+        throw invalid("messages");
+    }
 
-        if (!openaiTools.isEmpty()) {
-            openaiBody.put("tools", openaiTools);
+    private static void tools(JSONObject input, JSONObject result) {
+        Set<String> names = new HashSet<>();
+        JSONArray tools = new JSONArray();
+        if (input.get("tools") != null) {
+            for (Object item : array(input.get("tools"), "tools")) {
+                JSONObject tool = object(item, "tools");
+                if (tool.get("type") != null && !"custom".equals(tool.get("type"))) throw invalid("tools");
+                String name = required(tool, "name");
+                if (!names.add(name)) throw invalid("tools");
+                JSONObject schema = object(tool.get("input_schema"), "tools");
+                if (!"object".equals(schema.get("type"))) throw invalid("tools");
+                JSONObject fn = new JSONObject(true);
+                fn.put("name", name);
+                fn.put("parameters", schema);
+                if (tool.get("description") != null) fn.put("description", string(tool.get("description"), "tools"));
+                if (tool.get("strict") != null) fn.put("strict", flag(tool, "strict"));
+                tools.add(Map.of("type", "function", "function", fn));
+            }
+        }
+        if (!tools.isEmpty()) result.put("tools", tools);
+        if (input.get("tool_choice") == null) return;
+        JSONObject choice = object(input.get("tool_choice"), "tool_choice");
+        String type = required(choice, "type");
+        if (tools.isEmpty() && "none".equals(type)) return;
+        if (tools.isEmpty()) throw invalid("tool_choice");
+        result.put("tool_choice", switch (type) {
+            case "auto", "none" -> type;
+            case "any" -> "required";
+            case "tool" -> {
+                String name = required(choice, "name");
+                if (!names.contains(name)) throw invalid("tool_choice");
+                yield Map.of("type", "function", "function", Map.of("name", name));
+            }
+            default -> throw invalid("tool_choice");
+        });
+        if (choice.get("disable_parallel_tool_use") != null) {
+            result.put("parallel_tool_calls", !flag(choice, "disable_parallel_tool_use"));
         }
     }
 
-    /**
-     * 转换 Anthropic tool_choice 为 OpenAI tool_choice
-     * Anthropic: {"type": "auto"} or {"type": "any"} or {"type": "tool", "name": "xxx"}
-     * OpenAI: "auto" or "required" or {"type": "function", "function": {"name": "xxx"}}
-     */
-    private static void convertAnthropicToolChoice(JSONObject anthropicBody, JSONObject openaiBody) {
-        if (!anthropicBody.containsKey("tool_choice")) {
-            return;
+    /** 普通响应保留客户端可见的模型名，避免暴露渠道映射。 */
+    public static JSONObject fromChat(JSONObject reply, String clientModel) {
+        if (reply == null || reply.get("error") != null) throw invalid("choices");
+        List<?> choices = array(reply.get("choices"), "choices");
+        if (choices.size() != 1) throw invalid("choices");
+        JSONObject choice = object(choices.get(0), "choices");
+        JSONObject message = object(choice.get("message"), "message");
+        String finish = required(choice, "finish_reason");
+        boolean refused = message.get("refusal") instanceof String refusal && !refusal.isBlank();
+        Object content = message.get("content");
+        String value = content == null ? "" : text(content, "message");
+        if (value.isEmpty() && refused) value = message.getString("refusal");
+
+        List<?> calls = message.get("tool_calls") == null ? List.of() : array(message.get("tool_calls"), "tool_calls");
+        if (calls.isEmpty() && message.get("function_call") != null) {
+            calls = List.of(Map.of("id", randomId("toolu_"), "function", message.get("function_call")));
         }
-        Object tcObj = anthropicBody.get("tool_choice");
-        if (!(tcObj instanceof JSONObject)) {
-            if (tcObj instanceof String) {
-                openaiBody.put("tool_choice", tcObj);
+        String reason = stopReason(finish, !calls.isEmpty(), refused);
+        JSONArray blocks = new JSONArray();
+        if (!value.isEmpty()) blocks.add(Map.of("type", "text", "text", value));
+        // 被截断或拒绝的调用不应变成可以执行的 tool_use。
+        if ("tool_use".equals(reason)) {
+            Set<String> ids = new HashSet<>();
+            for (Object item : calls) {
+                JSONObject call = object(item, "tool_calls");
+                String id = required(call, "id");
+                if (!ids.add(id) || call.get("type") != null && !"function".equals(call.get("type"))) throw invalid("tool_calls");
+                JSONObject fn = object(call.get("function"), "tool_calls");
+                blocks.add(Map.of("type", "tool_use", "id", id, "name", required(fn, "name"),
+                        "input", toolInput(required(fn, "arguments"))));
             }
-            return;
         }
+        if (blocks.isEmpty() && "end_turn".equals(reason) && content == null) throw invalid("message");
+        if (blocks.isEmpty()) blocks.add(Map.of("type", "text", "text", ""));
 
-        JSONObject tc = (JSONObject) tcObj;
-        String tcType = tc.getString("type");
-        if (tcType == null) {
-            return;
-        }
+        JSONObject out = new JSONObject(true);
+        out.put("id", reply.get("id") instanceof String id && !id.isBlank() ? id : randomId("msg_"));
+        out.put("type", "message");
+        out.put("role", "assistant");
+        out.put("model", clientModel);
+        out.put("content", blocks);
+        out.put("stop_reason", reason);
+        out.put("stop_sequence", null);
+        JSONObject usage = reply.get("usage") == null ? new JSONObject() : object(reply.get("usage"), "usage");
+        out.put("usage", Map.of("input_tokens", count(usage, "prompt_tokens", "input_tokens"),
+                "output_tokens", count(usage, "completion_tokens", "output_tokens")));
+        return out;
+    }
 
-        Object openaiTc;
-        switch (tcType) {
-            case "auto":
-                openaiTc = "auto";
-                break;
-            case "any":
-                openaiTc = "required";
-                break;
-            case "tool": {
-                String name = tc.getString("name");
-                if (name == null) {
-                    name = "";
-                }
-                JSONObject toolChoiceObj = new JSONObject();
-                toolChoiceObj.put("type", "function");
-                JSONObject funcObj = new JSONObject();
-                funcObj.put("name", name);
-                toolChoiceObj.put("function", funcObj);
-                openaiTc = toolChoiceObj;
-                break;
+    public static String stopReason(String finish, boolean hasTools, boolean refused) {
+        if (refused) return "refusal";
+        if (finish == null) throw invalid("finish_reason");
+        return switch (finish) {
+            case "length" -> "max_tokens";
+            case "content_filter", "refusal" -> "refusal";
+            case "stop" -> hasTools ? "tool_use" : "end_turn";
+            case "tool_calls", "function_call" -> {
+                if (!hasTools) throw invalid("tool_calls");
+                yield "tool_use";
             }
-            default:
-                openaiTc = "auto";
-                break;
-        }
+            default -> throw invalid("finish_reason");
+        };
+    }
 
-        openaiBody.put("tool_choice", openaiTc);
+    /** 将完整的函数参数转换为对象。严格校验，避免把错误的调用当作无参调用执行。 */
+    public static JSONObject toolInput(String arguments) {
+        if (arguments == null || arguments.isBlank()) throw invalid("arguments");
+        try (JsonParser parser = ARGUMENTS.createParser(arguments)) {
+            if (parser.nextToken() != JsonToken.START_OBJECT) throw invalid("arguments");
+            parser.skipChildren();
+            if (parser.nextToken() != null) throw invalid("arguments");
+            return parse(arguments, "arguments");
+        } catch (IOException | RuntimeException ignored) {
+            throw invalid("arguments");
+        }
+    }
+
+    private static long count(JSONObject usage, String key, String alternate) {
+        Object value = usage.getOrDefault(key, usage.get(alternate));
+        if (value == null) return 0;
+        if (value instanceof Number number) {
+            try {
+                long count = new BigDecimal(number.toString()).longValueExact();
+                if (count >= 0) return count;
+            } catch (ArithmeticException ignored) {
+                // 不把非法供应商数字写入异常。
+            }
+        }
+        throw invalid("usage");
+    }
+
+    private static int limit(Object value) {
+        if (value instanceof Number n) {
+            try {
+                int limit = new BigDecimal(n.toString()).intValueExact();
+                if (limit > 0) return limit;
+            } catch (ArithmeticException ignored) {
+                // 不接受小数、溢出和负值。
+            }
+        }
+        throw invalid("max_tokens");
+    }
+
+    private static JSONObject parse(String data, String field) {
+        try {
+            JSONObject parsed = JSON.parseObject(data, Feature.DisableSpecialKeyDetect);
+            if (parsed != null) return parsed;
+        } catch (RuntimeException ignored) {
+            // 不暴露解析错误中的输入片段。
+        }
+        throw invalid(field);
+    }
+
+    private static String encode(Object value) {
+        return JSON.toJSONString(value, SerializerFeature.WriteMapNullValue);
+    }
+
+    private static String randomId(String prefix) {
+        return prefix + UUID.randomUUID().toString().replace("-", "");
+    }
+
+    private static boolean flag(JSONObject source, String field) {
+        if (source.get(field) == null) return false;
+        if (source.get(field) instanceof Boolean value) return value;
+        throw invalid(field);
+    }
+
+    private static String required(JSONObject source, String key) {
+        String value = string(source.get(key), key);
+        if (value.isBlank()) throw invalid(key);
+        return value;
+    }
+
+    private static String string(Object value, String field) {
+        if (value instanceof String s) return s;
+        throw invalid(field);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static JSONObject object(Object value, String field) {
+        if (value instanceof JSONObject obj) return obj;
+        if (value instanceof Map<?, ?> map) return new JSONObject((Map<String, Object>) map);
+        throw invalid(field);
+    }
+
+    private static List<?> array(Object value, String field) {
+        if (value instanceof List<?> list) return list;
+        throw invalid(field);
+    }
+
+    private static IllegalArgumentException invalid(String field) {
+        return new IllegalArgumentException(field);
     }
 }

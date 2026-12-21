@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
  */
 
 @Data
-@Builder
+@Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
 public class SecuritySettings {
@@ -21,4 +21,8 @@ public class SecuritySettings {
     private boolean scanResponse;
     private boolean redactSecrets;
     private boolean blockOnCritical;
+    private boolean logContent;
+    @Builder.Default
+    private int retentionDays = 30;
+    private long version;
 }

@@ -42,3 +42,8 @@ build/
 /data/
 /.mvn/repository/
 /*.log
+.env
+.env.*
+!.env.example
+.local-config
+/docs/dev-ops/secrets/

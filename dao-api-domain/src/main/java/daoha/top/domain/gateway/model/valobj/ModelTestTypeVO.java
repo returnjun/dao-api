@@ -13,10 +13,12 @@ public enum ModelTestTypeVO {
     RESPONSES("responses"),
     EMBEDDINGS("embeddings"),
     RERANK("rerank"),
+    MODERATION("moderation"),
     IMAGE("image");
 
     public static final String CHAT_PROMPT = "Reply with only OK.";
     public static final String SAMPLE_TEXT = "Hello";
+    public static final int OUTPUT_LIMIT = 256;
 
     private final String value;
 
@@ -37,12 +39,16 @@ public enum ModelTestTypeVO {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
         switch (this) {
-            case CHAT -> body.put("messages", List.of(Map.of("role", "user", "content", CHAT_PROMPT)));
+            case CHAT -> {
+                body.put("messages", List.of(Map.of("role", "user", "content", CHAT_PROMPT)));
+                body.put("max_tokens", OUTPUT_LIMIT);
+            }
             case RESPONSES -> {
                 body.put("input", CHAT_PROMPT);
                 body.put("store", false);
+                body.put("max_output_tokens", OUTPUT_LIMIT);
             }
-            case EMBEDDINGS -> body.put("input", SAMPLE_TEXT);
+            case EMBEDDINGS, MODERATION -> body.put("input", SAMPLE_TEXT);
             case RERANK -> {
                 body.put("query", SAMPLE_TEXT);
                 body.put("documents", List.of(SAMPLE_TEXT));

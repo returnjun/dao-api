@@ -31,6 +31,7 @@ public enum ChannelTypeVO {
     }
 
     public static ChannelTypeVO fromValue(String value) {
+        if ("anthropic".equals(value)) return CLAUDE;
         for (ChannelTypeVO t : values()) {
             if (t.value.equals(value)) return t;
         }

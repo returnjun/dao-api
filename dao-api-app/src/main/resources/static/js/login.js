@@ -1,7 +1,6 @@
 const loginForm = document.getElementById('loginForm');
 const passwordInput = document.getElementById('password');
 const passwordButton = document.getElementById('showPassword');
-document.getElementById('loginEndpoint').textContent = location.origin + '/v1';
 passwordButton.innerHTML = I.eye;
 passwordButton.addEventListener('click', () => {
   const reveal = passwordInput.type === 'password';
@@ -12,8 +11,15 @@ passwordButton.addEventListener('click', () => {
 });
 const adminButton = document.getElementById('loginBtn');
 const guestButton = document.getElementById('guestLogin');
+const guestEntry = document.getElementById('guestEntry');
+loadConsoleConfig().then(config => {
+  if (config?.privateMode) document.getElementById('loginEndpointLabel').textContent = '容器接入地址';
+  document.getElementById('loginEndpoint').textContent = config?.gatewayBaseUrl || '暂时无法获取地址';
+  guestEntry.hidden = !config?.guestEnabled;
+  guestButton.disabled = guestEntry.hidden || adminButton.disabled;
+});
 async function enterConsole(asGuest) {
-  if (adminButton.disabled || guestButton.disabled) return;
+  if (adminButton.disabled || (asGuest && (guestEntry.hidden || guestButton.disabled))) return;
   const button = asGuest ? guestButton : adminButton;
   const error = document.getElementById('loginError');
   error.hidden = true;
@@ -30,7 +36,8 @@ async function enterConsole(asGuest) {
   }
   error.textContent = result.info || '登录失败';
   error.hidden = false;
-  adminButton.disabled = guestButton.disabled = false;
+  adminButton.disabled = false;
+  guestButton.disabled = guestEntry.hidden;
   button.textContent = asGuest ? '以游客身份查看' : '登录';
 }
 guestButton.addEventListener('click', () => enterConsole(true));

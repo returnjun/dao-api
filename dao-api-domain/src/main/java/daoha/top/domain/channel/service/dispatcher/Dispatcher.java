@@ -37,25 +37,7 @@ public class Dispatcher implements IDispatcher {
 
     @Override
     public List<String> listModels(ApiKeyEntity apiKey) {
-        List<ChannelEntity> channels = allowedChannels(channelRepository.getEnabledModelConfigurations(),
-                apiKey != null ? apiKey.getAllowedChannels() : null);
-        Set<String> modelIds = new LinkedHashSet<>();
-        for (ChannelEntity channel : channels) {
-            modelIds.addAll(channel.configuredModelNames());
-        }
-
-        // 模型白名单也可以为未限定模型的渠道提供可枚举的模型名。
-        if (apiKey != null && apiKey.getAllowedModels() != null) {
-            for (String model : apiKey.getAllowedModels()) {
-                if (channels.stream().anyMatch(channel -> supportsModel(channel, model))) {
-                    modelIds.add(model);
-                }
-            }
-        }
-        return modelIds.stream()
-                .filter(model -> model != null && !model.isBlank())
-                .filter(model -> apiKey == null || apiKey.allowsModel(model))
-                .toList();
+        return ModelRoutingPolicy.catalog(channelRepository.getEnabledModelConfigurations(), apiKey);
     }
 
     /**
@@ -79,9 +61,8 @@ public class Dispatcher implements IDispatcher {
      * @param allowedChannels 客户端 API Key 的渠道白名单；null/空表示不限制
      */
     public RoutePlanVO planRoute(String model, List<String> allowedChannels) {
-        List<ChannelEntity> candidates = allowedChannels(channelRepository.getEnabledChannels(), allowedChannels).stream()
-                .filter(ch -> supportsModel(ch, model))
-                .toList();
+        List<ChannelEntity> candidates = ModelRoutingPolicy.candidates(
+                channelRepository.getEnabledChannels(), model, allowedChannels);
 
         if (candidates.isEmpty()) {
             return RoutePlanVO.builder().requestedModel(model).attempts(Collections.emptyList()).build();
@@ -104,7 +85,7 @@ public class Dispatcher implements IDispatcher {
             attempt.setUpstreamApiKey(pickChannelKey(attempt.getChannel().getId()));
         }
 
-        log.info("Planned route for model={} with {} candidate(s)", model, attempts.size());
+        log.debug("Planned route with {} candidate(s)", attempts.size());
         return RoutePlanVO.builder().requestedModel(model).attempts(attempts).build();
     }
 
@@ -113,17 +94,6 @@ public class Dispatcher implements IDispatcher {
         DispatchResultVO attempt = buildAttempt(channel, model);
         attempt.setUpstreamApiKey(pickChannelKey(channel.getId()));
         return RoutePlanVO.builder().requestedModel(model).attempts(List.of(attempt)).build();
-    }
-
-    private List<ChannelEntity> allowedChannels(List<ChannelEntity> channels, List<String> allowedChannels) {
-        if (channels == null) {
-            return List.of();
-        }
-        if (allowedChannels == null || allowedChannels.isEmpty()) {
-            return channels;
-        }
-        Set<String> whitelist = new HashSet<>(allowedChannels);
-        return channels.stream().filter(channel -> whitelist.contains(channel.getId())).toList();
     }
 
     /**
@@ -152,7 +122,7 @@ public class Dispatcher implements IDispatcher {
             // 理论上不可达（r < totalWeight 必然命中某区间），兜底取最后一个
             return keys.get(keys.size() - 1).getApiKey();
         } catch (Exception e) {
-            log.warn("Failed to pick channel key for channel {}, fallback to primary key", channelId, e);
+            log.warn("Failed to pick channel key for channel {} ({})", channelId, e.getClass().getSimpleName());
             return null;
         }
     }
@@ -192,32 +162,9 @@ public class Dispatcher implements IDispatcher {
     private DispatchResultVO buildAttempt(ChannelEntity channel, String model) {
         return DispatchResultVO.builder()
                 .channel(channel)
-                .upstreamModel(resolveModel(channel, model))
+                .upstreamModel(channel.upstreamModel(model))
                 .success(true)
                 .build();
     }
 
-    /** 判断渠道是否支持该模型：models 为空表示不限；否则直连匹配或经 model_mapping 映射匹配 */
-    private boolean supportsModel(ChannelEntity channel, String model) {
-        if (channel.getModels() == null || channel.getModels().isEmpty()) {
-            return true; // empty list = supports all
-        }
-        // Check direct match
-        if (channel.getModels().contains(model)) {
-            return true;
-        }
-        // Check model_mapping keys
-        if (channel.getModelMapping() != null) {
-            return channel.getModelMapping().containsKey(model);
-        }
-        return false;
-    }
-
-    /** 解析上游真实模型名：命中 model_mapping 则取映射值，否则原样透传 */
-    private String resolveModel(ChannelEntity channel, String model) {
-        if (channel.getModelMapping() != null && channel.getModelMapping().containsKey(model)) {
-            return channel.getModelMapping().get(model);
-        }
-        return model;
-    }
 }

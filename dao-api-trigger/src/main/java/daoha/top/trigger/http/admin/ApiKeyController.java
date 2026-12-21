@@ -34,14 +34,19 @@ public class ApiKeyController {
 
     @GetMapping
     public Response<List<ApiKeyDTO>> list() {
-        return Response.<List<ApiKeyDTO>>builder()
-                .code("0000").info("成功")
-                .data(channelService.listApiKeys())
-                .build();
+        var keys = channelService.listApiKeys();
+        for (ApiKeyDTO key : keys) {
+            String secret = key.getKey();
+            if (secret != null) {
+                key.setKey("********" + (secret.length() > 8 ? secret.substring(secret.length() - 4) : ""));
+            }
+        }
+        return Response.success(keys);
     }
 
     @GetMapping("/{id}")
-    public Response<ApiKeyDTO> get(@PathVariable String id) {
+    public Response<ApiKeyDTO> get(@PathVariable String id, jakarta.servlet.http.HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
         return Response.<ApiKeyDTO>builder()
                 .code("0000").info("成功")
                 .data(channelService.getApiKey(id))

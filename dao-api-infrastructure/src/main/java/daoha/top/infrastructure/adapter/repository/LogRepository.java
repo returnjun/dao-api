@@ -1,14 +1,17 @@
 package daoha.top.infrastructure.adapter.repository;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Repository;
 import daoha.top.domain.log.adapter.repository.ILogRepository;
 import daoha.top.domain.log.model.entity.LogStatsEntity;
 import daoha.top.domain.log.model.entity.RequestLogEntity;
+import daoha.top.domain.gateway.model.valobj.ChannelAttempt;
 import daoha.top.domain.stats.adapter.repository.IStatsRepository;
 import daoha.top.infrastructure.dao.ILogDao;
 import daoha.top.infrastructure.dao.po.RequestLogPO;
 
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -22,6 +25,8 @@ public class LogRepository implements ILogRepository {
 
     private final ILogDao logDao;
     private final IStatsRepository statsRepository;
+    private volatile boolean attemptTableReady;
+    private volatile long checkAfter;
 
     public LogRepository(ILogDao logDao, IStatsRepository statsRepository) {
         this.logDao = logDao;
@@ -29,15 +34,77 @@ public class LogRepository implements ILogRepository {
     }
 
     @Override
-    public void insertLog(RequestLogEntity log) {
-        RequestLogPO po = toPO(log);
-        logDao.insertLog(po);
+    public void insertLog(RequestLogEntity entry) {
+        logDao.insertLog(toPO(entry));
+        List<ChannelAttempt> attempts = entry.getAttempts();
+        if (attempts != null && !attempts.isEmpty() && supportsAttempts()) {
+            try {
+                logDao.insertAttempts(entry.getId(), attempts.stream().map(LogRepository::toStoredAttempt).toList());
+            } catch (DataAccessException error) {
+                handleAttemptTableError(error);
+            }
+        }
+    }
+
+    /** 上游字段已在协议解析处按白名单提取，入库时再约束列宽并丢弃含控制字符的字段。 */
+    static ChannelAttempt toStoredAttempt(ChannelAttempt a) {
+        return new ChannelAttempt(a.sequence(), bounded(a.channelId(), 64), bounded(a.channelName(), 128),
+                bounded(a.upstreamModel(), 128), bounded(a.protocol(), 32), a.stream(), a.statusCode(),
+                bounded(a.errorCode(), 128), bounded(a.parameter(), 160), bounded(a.requestId(), 160),
+                a.durationMs(), a.retryable(), a.switched(), a.outputStarted(), bounded(a.adjustments(), 512));
+    }
+
+    private static String bounded(String value, int limit) {
+        if (value == null || value.length() > limit || value.regionMatches(true, 0, "sk-", 0, 3)) return null;
+        for (int i = 0; i < value.length(); i++) {
+            if (Character.isISOControl(value.charAt(i))) return null;
+        }
+        return value;
     }
 
     @Override
-    public RequestLogEntity getLogById(String id) {
-        RequestLogPO po = logDao.getLogById(id);
-        return po != null ? toEntity(po) : null;
+    public RequestLogEntity getLogById(String id, boolean includeContent) {
+        RequestLogPO po = logDao.getLogById(id, includeContent);
+        if (po == null) return null;
+        RequestLogEntity entry = toEntity(po);
+        if (supportsAttempts()) {
+            try {
+                entry.setAttempts(logDao.getAttempts(id));
+            } catch (DataAccessException error) {
+                handleAttemptTableError(error);
+            }
+        }
+        return entry;
+    }
+
+    /** 旧库升级期间保留主日志和安全发现。新表就绪后正常路径不再查询系统表。 */
+    private boolean supportsAttempts() {
+        if (attemptTableReady) return true;
+        if (System.currentTimeMillis() < checkAfter) return false;
+        synchronized (this) {
+            if (attemptTableReady) return true;
+            if (System.currentTimeMillis() < checkAfter) return false;
+            attemptTableReady = logDao.hasAttemptTable();
+            if (!attemptTableReady) disableAttemptsTemporarily();
+            return attemptTableReady;
+        }
+    }
+
+    /** MySQL 表仅部分授权或服务运行中撤销表时，不因诊断附表缺失而回滚安全审计。 */
+    private void handleAttemptTableError(DataAccessException error) {
+        if (error.getMostSpecificCause() instanceof SQLException sql
+                && (sql.getErrorCode() == 1142 || sql.getErrorCode() == 1143 || sql.getErrorCode() == 1146)) {
+            disableAttemptsTemporarily();
+            return;
+        }
+        throw error;
+    }
+
+    private synchronized void disableAttemptsTemporarily() {
+        if (System.currentTimeMillis() < checkAfter) return;
+        checkAfter = System.currentTimeMillis() + 60_000;
+        attemptTableReady = false;
+        log.warn("Channel attempt tracing unavailable. Check migration_20261217_request_log_attempts.sql and grants.");
     }
 
     @Override

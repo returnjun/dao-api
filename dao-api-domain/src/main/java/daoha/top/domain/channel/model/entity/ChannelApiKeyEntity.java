@@ -22,6 +22,7 @@ public class ChannelApiKeyEntity {
     /** 人工备注名，便于区分同一渠道下的不同账号 */
     private String name;
     /** 上游真实 Key（调度时按权重轮换注入请求，与渠道主 Key 互备） */
+    @lombok.ToString.Exclude
     private String apiKey;
     private Integer weight;    // 轮换权重，默认 1
     private Integer status;    // 1=enabled, 0=disabled

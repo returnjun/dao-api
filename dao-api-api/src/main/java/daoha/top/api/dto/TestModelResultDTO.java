@@ -21,4 +21,5 @@ public class TestModelResultDTO {
     private String upstreamModel;
     private String message;
     private String traceId;
+    private String testedAt;
 }

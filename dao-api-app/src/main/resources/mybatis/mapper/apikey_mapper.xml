@@ -39,7 +39,7 @@
     <select id="getApiKeyByKey" parameterType="java.lang.String" resultMap="ApiKeyMap">
         SELECT <include refid="allColumns"/>
         FROM api_keys
-        WHERE `key` = #{key} AND status = 1
+        WHERE `key` = #{key} AND BINARY `key` = BINARY #{key}
         LIMIT 1
     </select>
 

@@ -8,6 +8,8 @@ import daoha.top.api.dto.SecurityCustomRuleDTO;
 import daoha.top.api.dto.SecurityFindingDTO;
 import daoha.top.api.response.Response;
 
+import daoha.top.api.dto.SecuritySettingsDTO;
+import java.util.Map;
 import java.util.List;
 
 /**
@@ -24,6 +26,26 @@ public class SecurityController {
         this.securityService = securityService;
     }
 
+    @GetMapping("/settings")
+    public Response<SecuritySettingsDTO> settings() {
+        return Response.success(securityService.settings());
+    }
+
+    @PutMapping("/settings")
+    public Response<SecuritySettingsDTO> saveSettings(@RequestBody SecuritySettingsDTO value) {
+        return Response.success(securityService.saveSettings(value));
+    }
+
+    @GetMapping("/summary")
+    public Response<Map<String, Long>> summary() {
+        return Response.success(securityService.summary());
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public Response<Void> invalidRule(IllegalArgumentException failure) {
+        return Response.<Void>builder().code("4001").info(failure.getMessage()).build();
+    }
+
     // ==================== 内置规则 ====================
 
     @GetMapping("/rules/builtin")
@@ -37,7 +59,14 @@ public class SecurityController {
     @PutMapping("/rules/builtin/{id}")
     public Response<Boolean> updateBuiltinRule(@PathVariable String id,
                                                 @RequestBody java.util.Map<String, Object> body) {
-        Integer enabled = body.get("enabled") != null ? ((Number) body.get("enabled")).intValue() : null;
+        Object flag = body.get("enabled");
+        Integer enabled = null;
+        if (flag instanceof Boolean b) enabled = b ? 1 : 0;
+        else if (flag instanceof Integer i) enabled = i;
+        else if (flag != null) throw new IllegalArgumentException("无效的启用状态");
+        if (body.get("severity") != null && !(body.get("severity") instanceof String)) {
+            throw new IllegalArgumentException("无效的严重级别");
+        }
         String severity = (String) body.get("severity");
         return Response.<Boolean>builder()
                 .code("0000").info("成功")

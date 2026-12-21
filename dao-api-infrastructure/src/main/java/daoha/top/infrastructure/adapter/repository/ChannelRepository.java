@@ -4,6 +4,8 @@ import com.alibaba.fastjson.JSON;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
 import daoha.top.domain.channel.adapter.repository.IChannelRepository;
+import daoha.top.domain.channel.adapter.repository.IModelSyncRepository;
+import daoha.top.domain.channel.model.valobj.ModelSyncState;
 import daoha.top.domain.channel.model.entity.ApiKeyEntity;
 import daoha.top.domain.channel.model.entity.ApiKeyStatsEntity;
 import daoha.top.domain.channel.model.entity.ChannelApiKeyEntity;
@@ -18,6 +20,10 @@ import daoha.top.infrastructure.dao.po.ChannelApiKeyPO;
 import daoha.top.infrastructure.dao.po.ChannelPO;
 
 import java.time.OffsetDateTime;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -37,16 +43,19 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Repository
-public class ChannelRepository implements IChannelRepository {
+public class ChannelRepository implements IChannelRepository, IModelSyncRepository {
 
     private final IChannelDao channelDao;
     private final IApiKeyDao apiKeyDao;
     private final IChannelApiKeyDao channelApiKeyDao;
+    private final ChannelSecretCipher secrets;
 
-    public ChannelRepository(IChannelDao channelDao, IApiKeyDao apiKeyDao, IChannelApiKeyDao channelApiKeyDao) {
+    public ChannelRepository(IChannelDao channelDao, IApiKeyDao apiKeyDao, IChannelApiKeyDao channelApiKeyDao,
+                             ChannelSecretCipher secrets) {
         this.channelDao = channelDao;
         this.apiKeyDao = apiKeyDao;
         this.channelApiKeyDao = channelApiKeyDao;
+        this.secrets = secrets;
     }
 
     // ==================== Channel ====================
@@ -63,6 +72,31 @@ public class ChannelRepository implements IChannelRepository {
     }
 
     @Override
+    public ChannelEntity lockChannel(String id) {
+        ChannelPO po = channelDao.lockChannel(id);
+        return po == null ? null : toEntity(po);
+    }
+
+    @Override
+    public ModelSyncState syncState(String id) {
+        String state = channelDao.syncState(id);
+        return state == null ? null : JSON.parseObject(state, ModelSyncState.class);
+    }
+
+    @Override
+    public Set<String> successfulUpstreamModels(String id, long since) {
+        String from = Instant.ofEpochMilli(since).atZone(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        return Set.copyOf(channelDao.successfulUpstreamModels(id, from));
+    }
+
+    @Override
+    public void saveSync(String id, ModelSyncState state, List<String> models) {
+        channelDao.saveSync(id, JSON.toJSONString(state),
+                models == null ? null : JSON.toJSONString(models), OffsetDateTime.now().toString());
+    }
+
+    @Override
     public List<ChannelEntity> getEnabledChannels() {
         return channelDao.getEnabledChannels().stream().map(this::toEntity).collect(Collectors.toList());
     }
@@ -74,10 +108,9 @@ public class ChannelRepository implements IChannelRepository {
 
     @Override
     public ChannelEntity createChannel(ChannelEntity channel) {
+        if (channel.getId() == null || channel.getId().isBlank()) channel.setId(UUID.randomUUID().toString());
         ChannelPO po = toPO(channel);
-        if (po.getId() == null || po.getId().isEmpty()) {
-            po.setId(UUID.randomUUID().toString());
-        }
+        if (po.getConfig() == null) po.setConfig("{}");
         channelDao.insertChannel(po);
         channel.setId(po.getId());
         return channel;
@@ -220,10 +253,8 @@ public class ChannelRepository implements IChannelRepository {
      */
     @Override
     public ChannelApiKeyEntity createChannelKey(ChannelApiKeyEntity channelKey) {
+        if (channelKey.getId() == null || channelKey.getId().isBlank()) channelKey.setId(UUID.randomUUID().toString());
         ChannelApiKeyPO po = toChannelKeyPO(channelKey);
-        if (po.getId() == null || po.getId().isEmpty()) {
-            po.setId(UUID.randomUUID().toString());
-        }
         channelApiKeyDao.insert(po);
         channelKey.setId(po.getId());
         return channelKey;
@@ -253,12 +284,12 @@ public class ChannelRepository implements IChannelRepository {
                 .name(po.getName())
                 .type(ChannelTypeVO.fromValue(po.getType()))
                 .baseUrl(po.getBaseUrl())
-                .apiKey(po.getApiKey())
+                .apiKey(secrets.open("channel", po.getId(), po.getApiKey()))
                 .models(po.getModels() != null ? JSON.parseArray(po.getModels(), String.class) : null)
                 .status(po.getStatus())
                 .priority(po.getPriority())
                 .weight(po.getWeight())
-                .config(po.getConfig() != null ? JSON.parseObject(po.getConfig()) : null)
+                .config(po.getConfig() != null ? JSON.parseObject(secrets.open("config", po.getId(), po.getConfig())) : null)
                 .modelMapping(po.getModelMapping() != null ? JSON.parseObject(po.getModelMapping(), Map.class) : null)
                 .lastTestAt(po.getLastTestAt())
                 .lastTestOk(po.getLastTestOk())
@@ -273,12 +304,13 @@ public class ChannelRepository implements IChannelRepository {
         po.setName(entity.getName());
         po.setType(entity.getType() != null ? entity.getType().getValue() : null);
         po.setBaseUrl(entity.getBaseUrl());
-        po.setApiKey(entity.getApiKey());
+        po.setApiKey(secrets.sealKey("channel", po.getId(), entity.getApiKey()));
         po.setModels(entity.getModels() != null ? JSON.toJSONString(entity.getModels()) : "[]");
         po.setStatus(entity.getStatus());
         po.setPriority(entity.getPriority());
         po.setWeight(entity.getWeight());
-        po.setConfig(entity.getConfig() != null ? JSON.toJSONString(entity.getConfig()) : "{}");
+        po.setConfig(entity.getConfig() == null ? null :
+                secrets.seal("config", po.getId(), JSON.toJSONString(entity.getConfig())));
         po.setModelMapping(entity.getModelMapping() != null ? JSON.toJSONString(entity.getModelMapping()) : "{}");
         po.setLastTestAt(entity.getLastTestAt());
         po.setLastTestOk(entity.getLastTestOk());
@@ -329,7 +361,7 @@ public class ChannelRepository implements IChannelRepository {
                 .id(po.getId())
                 .channelId(po.getChannelId())
                 .name(po.getName())
-                .apiKey(po.getApiKey())
+                .apiKey(secrets.open("pool", po.getId(), po.getApiKey()))
                 .weight(po.getWeight())
                 .status(po.getStatus())
                 .createdAt(po.getCreatedAt())
@@ -342,7 +374,7 @@ public class ChannelRepository implements IChannelRepository {
         po.setId(entity.getId() != null ? entity.getId() : UUID.randomUUID().toString());
         po.setChannelId(entity.getChannelId());
         po.setName(entity.getName());
-        po.setApiKey(entity.getApiKey());
+        po.setApiKey(secrets.sealKey("pool", po.getId(), entity.getApiKey()));
         po.setWeight(entity.getWeight());
         po.setStatus(entity.getStatus());
         po.setCreatedAt(entity.getCreatedAt() != null ? entity.getCreatedAt() : OffsetDateTime.now().toString());

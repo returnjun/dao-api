@@ -14,7 +14,7 @@ import daoha.top.domain.prompt.service.PromptTemplateService;
  * <p>
  * 语义缓存配置项：
  * <ul>
- *   <li>waliapi.semantic-cache.enabled=true（默认开启）</li>
+ *   <li>waliapi.semantic-cache.enabled=false（需要存储响应时显式开启）</li>
  *   <li>waliapi.semantic-cache.ttl-minutes=1440（默认 24h）</li>
  *   <li>waliapi.semantic-cache.max-entries=10000</li>
  * </ul>
@@ -29,7 +29,7 @@ public class CacheConfig {
      */
     @Bean
     public SemanticCacheSettings semanticCacheSettings(
-            @Value("${waliapi.semantic-cache.enabled:true}") boolean enabled,
+            @Value("${waliapi.semantic-cache.enabled:false}") boolean enabled,
             @Value("${waliapi.semantic-cache.ttl-minutes:1440}") int ttlMinutes,
             @Value("${waliapi.semantic-cache.max-entries:10000}") int maxEntries) {
         return SemanticCacheSettings.builder()

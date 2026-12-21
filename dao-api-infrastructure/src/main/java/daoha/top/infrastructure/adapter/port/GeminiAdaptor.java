@@ -24,16 +24,18 @@ public class GeminiAdaptor extends BaseHttpAdaptor {
 
     @Override
     protected String buildUrl(ChannelEntity channel, ProxyRequestEntity request) {
-        return channel.getBaseUrl() + "/models/" + request.getModel() + ":generateContent?key=" + channel.getApiKey();
+        return modelTestUrl(channel, request.getModel(), "generateContent");
     }
 
     @Override
     protected ModelTestRequest buildModelTestRequest(ChannelEntity channel, ProxyRequestEntity request) {
         return switch (request.getModelTestType()) {
             case CHAT -> new ModelTestRequest(modelTestUrl(channel, request.getModel(), "generateContent"),
-                    Map.of("contents", List.of(textContent(ModelTestTypeVO.CHAT_PROMPT))), "candidates");
+                    Map.of("contents", List.of(textContent(ModelTestTypeVO.CHAT_PROMPT)),
+                            "generationConfig", Map.of("maxOutputTokens", ModelTestTypeVO.OUTPUT_LIMIT)),
+                    ModelTestResult.GEMINI);
             case EMBEDDINGS -> new ModelTestRequest(modelTestUrl(channel, request.getModel(), "embedContent"),
-                    Map.of("content", textContent(ModelTestTypeVO.SAMPLE_TEXT)), "embedding.values");
+                    Map.of("content", textContent(ModelTestTypeVO.SAMPLE_TEXT)), ModelTestResult.GEMINI_EMBEDDING);
             default -> null;
         };
     }
@@ -42,7 +44,6 @@ public class GeminiAdaptor extends BaseHttpAdaptor {
         return HttpUrl.get(channel.getBaseUrl()).newBuilder()
                 .addPathSegment("models")
                 .addPathSegment(model + ":" + operation)
-                .addQueryParameter("key", channel.getApiKey())
                 .build().toString();
     }
 
@@ -52,7 +53,7 @@ public class GeminiAdaptor extends BaseHttpAdaptor {
 
     @Override
     protected void customizeRequest(ChannelEntity channel, ProxyRequestEntity request, Request.Builder builder) {
-        // Gemini uses API key in URL, remove Authorization header
         builder.removeHeader("Authorization");
+        builder.header("x-goog-api-key", channel.getApiKey());
     }
 }

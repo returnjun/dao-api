@@ -1,34 +1,26 @@
 package daoha.top.domain.gateway.service.route;
 
-import lombok.extern.slf4j.Slf4j;
 import daoha.top.domain.channel.adapter.port.IChannelAdaptor;
 import daoha.top.domain.channel.model.entity.ChannelEntity;
 import daoha.top.domain.channel.model.valobj.DispatchResultVO;
 import daoha.top.domain.channel.model.valobj.RoutePlanVO;
 import daoha.top.domain.gateway.model.entity.ProxyRequestEntity;
 import daoha.top.domain.gateway.model.entity.ProxyResponseEntity;
+import daoha.top.domain.gateway.model.valobj.ChannelAttempt;
 import daoha.top.domain.gateway.model.valobj.UpstreamHttpException;
 import daoha.top.domain.gateway.service.billing.BillingException;
 import daoha.top.domain.gateway.service.billing.BillingService;
+import daoha.top.domain.protocol.service.protocol.AnthropicStreamConverter;
+import lombok.extern.slf4j.Slf4j;
 
-import java.util.List;
+import java.io.IOException;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
-/**
- * 路由计划执行器 —— 对齐 Rust 版 core/plan_executor.rs 的设计。
- * <p>
- * 按计划顺序逐 attempt 执行；非流式遇到网络异常、上游 429 或 5xx 时切换下一个候选渠道；
- * 流式仅在首块数据尚未发出前才允许切换（一旦开始向客户端输出即不可回退）。
- * 每次 attempt 前将 body.model 重写为该渠道映射后的上游模型，保证 model_mapping 真正生效。
- *
- * @author daohaha
- */
+/** Both delivery modes share the same route policy, per-attempt billing and diagnostics. */
 @Slf4j
 public class PlanExecutor {
-
     private final Map<String, IChannelAdaptor> adaptorMap;
     private final BillingService billing;
 
@@ -41,229 +33,193 @@ public class PlanExecutor {
         this.billing = billing;
     }
 
-    /** 上游限流或额度耗尽只影响当前渠道，可以尝试路由计划中的下一项。 */
-    private boolean isRetryable(ProxyResponseEntity response) {
-        if (response == null || !response.isSuccess()) {
-            if (response == null) return true;
-            int code = response.getStatusCode();
-            return code == 0 || code == 429 || code >= 500;
-        }
-        return false;
+    /** Only transient failures before any output can move to a different channel. */
+    static boolean retryable(int status, boolean outputStarted) {
+        return !outputStarted && (status == 0 || status == 408 || status == 429 || status >= 500 && status < 600);
     }
 
-    /**
-     * 非流式执行：逐 attempt 尝试，直到成功或候选耗尽。
-     * <p>
-     * 返回值语义：优先返回首个成功响应；遇到其他 4xx 等不可重试失败立即返回；
-     * 候选耗尽则返回最后一次可重试的失败响应（保留上游原始错误信息便于排查），
-     * 若从未产生过任何响应（如所有渠道都缺少适配器）则构造 502 兜底。
-     */
     public ProxyResponseEntity execute(ProxyRequestEntity request, RoutePlanVO plan) {
-        if (plan == null || plan.isEmpty()) {
-            return ProxyResponseEntity.builder()
-                    .success(false)
-                    .errorMessage("No available channel for model: " + request.getModel())
-                    .statusCode(503)
-                    .build();
-        }
-
-        String originalModel = request.getModel();
-        ProxyResponseEntity last = null;
-        int attemptCount = 0;
-
-        for (DispatchResultVO attempt : plan.getAttempts()) {
-            attemptCount++;
-            ChannelEntity channel = effectiveChannel(attempt);
-            IChannelAdaptor adaptor = adaptorMap.get(channel.getType().getValue());
-            if (adaptor == null) {
-                log.warn("Attempt {} channel={} has no adaptor for type {}", attemptCount, channel.getName(), channel.getType().getValue());
-                continue;
-            }
-
-            // 重写模型：request 与 body 双写，保证 model_mapping 生效
-            applyModel(request, originalModel, attempt.getUpstreamModel());
-
-            ProxyResponseEntity response = forwardAttempt(request, channel, adaptor);
-            response.setChannelId(channel.getId());
-            response.setChannelName(channel.getName());
-            response.setUpstreamModel(attempt.getUpstreamModel());
-            response.setRetry(attemptCount > 1);
-
-            if (response.isSuccess()) {
-                log.info("Plan attempt {} succeeded channel={} model={} -> {}",
-                        attemptCount, channel.getName(), originalModel, attempt.getUpstreamModel());
-                return response;
-            }
-
-            last = response;
-            if (!isRetryable(response)) {
-                log.warn("Attempt {} failed non-retryable status={} channel={}", attemptCount, response.getStatusCode(), channel.getName());
-                return response;
-            }
-            log.warn("Attempt {} failed status={} channel={}, trying next candidate",
-                    attemptCount, response.getStatusCode(), channel.getName());
-        }
-
-        return last != null ? last : ProxyResponseEntity.builder()
-                .success(false)
-                .errorMessage("All channel attempts failed for model: " + originalModel)
-                .statusCode(502)
-                .build();
+        return dispatch(request, plan, null, null);
     }
 
-    private ProxyResponseEntity forwardAttempt(ProxyRequestEntity request, ChannelEntity channel, IChannelAdaptor adaptor) {
-        BillingService.Attempt charge = openCharge(request);
-        try {
-            ProxyResponseEntity response = adaptor.forward(channel, request);
-            if (charge != null) {
-                if (response.isSuccess()) charge.observe(response.getBody());
-                int status = response.getStatusCode();
-                charge.settle(response.isSuccess(), status >= 400 && status < 500);
-            }
-            return response;
-        } finally {
-            if (charge != null) charge.settle(false, false);
-        }
-    }
-
-    private BillingService.Attempt openCharge(ProxyRequestEntity request) {
-        return request.getBillingQuote() == null ? null : billing.open(request.getBillingQuote());
-    }
-
-    /**
-     * 流式执行：失败且首块未发出时切换下一个候选渠道；首块已发出则不可回退，直接上抛错误。
-     */
-    public void executeStream(ProxyRequestEntity request,
-                              RoutePlanVO plan,
-                              Consumer<String> onChunk,
-                              Consumer<Throwable> onError,
-                              Runnable onComplete) {
+    public void executeStream(ProxyRequestEntity request, RoutePlanVO plan, Consumer<String> onChunk,
+                              Consumer<Throwable> onError, Runnable onComplete) {
         executeStream(request, plan, null, onChunk, onError, onComplete);
     }
 
-    /**
-     * 流式执行（带渠道选定回调）：onChannelSelected 在每次 attempt 启动时回调，
-     * 携带该次渠道归属信息（channelId/channelName/upstreamModel/retry）。
-     */
-    public void executeStream(ProxyRequestEntity request,
-                              RoutePlanVO plan,
+    public void executeStream(ProxyRequestEntity request, RoutePlanVO plan,
                               Consumer<ProxyResponseEntity> onChannelSelected,
-                              Consumer<String> onChunk,
-                              Consumer<Throwable> onError,
-                              Runnable onComplete) {
-        if (plan == null || plan.isEmpty()) {
-            onError.accept(new RuntimeException("No available channel for model: " + request.getModel()));
-            return;
-        }
-
-        String originalModel = request.getModel();
-        AtomicInteger index = new AtomicInteger(0);
-        AtomicBoolean firstChunkSent = new AtomicBoolean(false);
-
-        // 包装 onChunk：记录首块是否已发出
-        Consumer<String> chunkGuard = chunk -> {
-            firstChunkSent.set(true);
-            onChunk.accept(chunk);
-        };
-
-        tryAttempt(request, plan, index, originalModel, chunkGuard, firstChunkSent, onChannelSelected, onError, onComplete);
-    }
-
-    /**
-     * 流式故障切换的递归实现，要点：
-     * <ul>
-     *   <li>用 AtomicInteger 传递候选下标，递归推进到下一个 attempt，候选耗尽时上抛错误；</li>
-     *   <li>每个 attempt 重新包装 onError 为 errorGuard：仅当首块未发出且还有候选时才切换，
-     *       避免把已输出一半的流悄悄换渠道导致内容重复/错乱；</li>
-     *   <li>forwardStream 同步抛出的异常也走 errorGuard，与回调路径的切换语义保持一致。</li>
-     * </ul>
-     */
-    private void tryAttempt(ProxyRequestEntity request,
-                            RoutePlanVO plan,
-                            AtomicInteger index,
-                            String originalModel,
-                            Consumer<String> chunkGuard,
-                            AtomicBoolean firstChunkSent,
-                            Consumer<ProxyResponseEntity> onChannelSelected,
-                            Consumer<Throwable> onError,
-                            Runnable onComplete) {
-        int attemptCount = index.get() + 1;
-        if (attemptCount > plan.getAttempts().size()) {
-            onError.accept(new RuntimeException("All channel attempts failed for model: " + originalModel));
-            return;
-        }
-
-        DispatchResultVO attempt = plan.getAttempts().get(index.get());
-        ChannelEntity channel = effectiveChannel(attempt);
-        IChannelAdaptor adaptor = adaptorMap.get(channel.getType().getValue());
-        if (adaptor == null) {
-            log.warn("Stream attempt {} channel={} has no adaptor for type {}", attemptCount, channel.getName(), channel.getType().getValue());
-            index.incrementAndGet();
-            tryAttempt(request, plan, index, originalModel, chunkGuard, firstChunkSent, onChannelSelected, onError, onComplete);
-            return;
-        }
-
-        applyModel(request, originalModel, attempt.getUpstreamModel());
-        BillingService.Attempt charge;
+                              Consumer<String> onChunk, Consumer<Throwable> onError, Runnable onComplete) {
+        ProxyResponseEntity result;
         try {
-            charge = openCharge(request);
+            result = dispatch(request, plan, onChannelSelected, onChunk);
         } catch (BillingException e) {
             onError.accept(e);
             return;
         }
-        log.info("Stream plan attempt {} channel={} model={} -> {}",
-                attemptCount, channel.getName(), originalModel, attempt.getUpstreamModel());
-
-        if (onChannelSelected != null) {
-            ProxyResponseEntity meta = ProxyResponseEntity.builder()
-                    .channelId(channel.getId())
-                    .channelName(channel.getName())
-                    .upstreamModel(attempt.getUpstreamModel())
-                    .retry(attemptCount > 1)
-                    .build();
-            try { onChannelSelected.accept(meta); } catch (Exception ignored) {}
-        }
-
-        // 包装 onError：首块未发出且还有候选时切换下一个渠道
-        Consumer<Throwable> errorGuard = error -> {
-            if (charge != null) {
-                charge.settle(false, error instanceof UpstreamHttpException upstream && upstream.rejectedRequest());
-            }
-            if (!firstChunkSent.get() && index.get() + 1 < plan.getAttempts().size()) {
-                log.warn("Stream attempt {} failed before first chunk ({}), trying next candidate",
-                        attemptCount, error.getMessage());
-                index.incrementAndGet();
-                tryAttempt(request, plan, index, originalModel, chunkGuard, firstChunkSent, onChannelSelected, onError, onComplete);
-            } else {
-                onError.accept(error);
-            }
-        };
-
-        Consumer<String> meteredChunk = charge == null ? chunkGuard : chunk -> {
-            charge.observe(chunk);
-            chunkGuard.accept(chunk);
-        };
-        Runnable complete = charge == null ? onComplete : () -> {
-            charge.settle(true, false);
+        if (result.isSuccess()) {
             onComplete.run();
-        };
-        try {
-            adaptor.forwardStream(channel, request, meteredChunk, errorGuard, complete);
-        } catch (Exception e) {
-            errorGuard.accept(e);
-        } finally {
-            if (charge != null) charge.settle(false, false);
+        } else {
+            onError.accept(new UpstreamHttpException(httpStatus(result), result.getErrorCode(),
+                    result.getParameter(), result.getRequestId()));
         }
     }
 
-    /** 将 body.model 与 request.model 统一重写为该 attempt 的上游模型 */
-    private void applyModel(ProxyRequestEntity request, String originalModel, String upstreamModel) {
-        String target = upstreamModel != null ? upstreamModel : originalModel;
-        request.setModel(target);
-        if (request.getBody() instanceof Map<?, ?> bodyMap) {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> body = (Map<String, Object>) bodyMap;
-            body.put("model", target);
+    private static int httpStatus(ProxyResponseEntity result) {
+        return result.getStatusCode() > 0 ? result.getStatusCode() : 502;
+    }
+
+    private ProxyResponseEntity dispatch(ProxyRequestEntity source, RoutePlanVO plan,
+                                         Consumer<ProxyResponseEntity> onSelected, Consumer<String> sink) {
+        if (plan == null || plan.isEmpty()) return failure(503, "no_available_channel");
+        var candidates = plan.getAttempts().stream()
+                .filter(route -> ProtocolRoute.supports(source, route.getChannel())).toList();
+        if (candidates.isEmpty()) return failure(501, "unsupported_endpoint");
+        for (int index = 0; index < candidates.size(); index++) {
+            DispatchResultVO route = candidates.get(index);
+            ChannelEntity channel = effectiveChannel(route);
+            IChannelAdaptor adaptor = adaptorMap.get(channel.getType().getValue());
+            ProtocolRoute prepared;
+            try {
+                prepared = ProtocolRoute.prepare(source, channel, route.getUpstreamModel());
+            } catch (IllegalArgumentException invalid) {
+                var rejected = failure(400, "invalid_request_error");
+                if (invalid.getMessage() != null && invalid.getMessage().matches(
+                        "messages|model|tools|tool_choice|system|thinking|top_k|top_p|temperature|output_config|output_format"
+                                + "|mcp_servers|context_management|container|service_tier|stop_sequences|max_tokens|stream")) {
+                    rejected.setParameter(invalid.getMessage());
+                }
+                return rejected;
+            }
+            ProxyRequestEntity wire = prepared.wire();
+            StreamState stream = sink == null ? null : new StreamState(sink, prepared.convertMessages(), source.getModel());
+            long started = System.nanoTime();
+            ProxyResponseEntity result;
+            if (adaptor == null) {
+                result = failure(502, "missing_adaptor");
+            } else {
+                BillingService.Attempt charge = wire.getBillingQuote() == null ? null : billing.open(wire.getBillingQuote());
+                try {
+                    if (stream != null) {
+                        if (onSelected != null) onSelected.accept(identify(new ProxyResponseEntity(), channel, wire, index));
+                        result = stream.send(adaptor, channel, wire, charge);
+                    } else {
+                        result = adaptor.forward(channel, wire);
+                        if (result == null) result = failure(502, "empty_response");
+                        if (charge != null && result.isSuccess()) charge.observe(result.getBody());
+                        if (result.isSuccess() && prepared.convertMessages()) {
+                            // A malformed provider response may still represent a billed generation.
+                            if (charge != null) charge.settle(true, false);
+                            try {
+                                result.setBody(prepared.clientBody(result.getBody(), source.getModel()));
+                            } catch (RuntimeException invalid) {
+                                result.setSuccess(false);
+                                result.setStatusCode(502);
+                                result.setBody(null);
+                                result.setErrorCode("invalid_upstream_response");
+                            }
+                        }
+                    }
+                    if (charge != null) {
+                        boolean rejected = result.getStatusCode() >= 400 && result.getStatusCode() < 500
+                                && (stream == null || !stream.started);
+                        charge.settle(result.isSuccess(), rejected);
+                    }
+                } finally {
+                    if (charge != null) charge.settle(false, false);
+                }
+            }
+
+            identify(result, channel, wire, index);
+            boolean output = stream != null && stream.started;
+            boolean retry = !result.isSuccess() && retryable(result.getStatusCode(), output);
+            int status = httpStatus(result);
+            String protocol = switch (ProtocolRoute.endpoint(source)) {
+                case MESSAGES, CHAT, RESPONSES -> source.getProtocolType();
+                default -> source.getEndpoint().name().toLowerCase(java.util.Locale.ROOT);
+            };
+            if (wire.getModelTestType() != null) protocol = wire.getModelTestType().getValue();
+            ChannelAttempt attempt = new ChannelAttempt(index + 1, channel.getId(), channel.getName(), wire.getModel(),
+                    protocol, stream != null, status, result.getErrorCode(), result.getParameter(),
+                    result.getRequestId(), TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started),
+                    retry, false, output, prepared.adjustments());
+            // A candidate can be denied by billing before dispatch. Only count observed attempts.
+            var history = source.getAttempts();
+            if (index > 0) history.set(index - 1, history.get(index - 1).followedByAnotherAttempt());
+            history.add(attempt);
+            log.info("Gateway trace={} attempt={} channel={} status={} code={} param={} retryable={} elapsedMs={}",
+                    source.getTraceId(), attempt.sequence(), attempt.channelId(), status, attempt.errorCode(),
+                    attempt.parameter(), retry, attempt.durationMs());
+            if (!retry || index + 1 == candidates.size()) {
+                if (stream != null && adaptor == null && onSelected != null) onSelected.accept(result);
+                return result;
+            }
+        }
+        throw new IllegalStateException("Route plan changed during dispatch");
+    }
+
+    private static ProxyResponseEntity identify(ProxyResponseEntity result, ChannelEntity channel,
+                                                ProxyRequestEntity wire, int index) {
+        result.setChannelId(channel.getId());
+        result.setChannelName(channel.getName());
+        result.setUpstreamModel(wire.getModel());
+        result.setRetry(index > 0);
+        return result;
+    }
+
+    private static ProxyResponseEntity failure(int status, String code) {
+        return ProxyResponseEntity.builder().success(false).statusCode(status).errorCode(code)
+                .errorMessage("Gateway request failed: " + code).build();
+    }
+
+    /** The synchronous adaptor owns the HTTP connection. Dispatch resumes only after it closes. */
+    private static final class StreamState {
+        private final Consumer<String> sink;
+        private final AnthropicStreamConverter converter;
+        private boolean started;
+        private boolean complete;
+        private Throwable error;
+
+        StreamState(Consumer<String> sink, boolean convert, String model) {
+            this.sink = sink;
+            converter = convert ? new AnthropicStreamConverter(model, this::emit) : null;
+        }
+
+        private void emit(String data) {
+            started = true;
+            sink.accept(data);
+        }
+
+        ProxyResponseEntity send(IChannelAdaptor adaptor, ChannelEntity channel, ProxyRequestEntity wire,
+                                 BillingService.Attempt charge) {
+            try {
+                adaptor.forwardStream(channel, wire, data -> {
+                    if (charge != null) charge.observe(data);
+                    if (converter == null) emit(data);
+                    else converter.accept(data);
+                }, cause -> error = cause, () -> complete = true);
+                if (converter != null && complete && error == null) converter.finish();
+            } catch (RuntimeException e) {
+                error = e;
+            }
+            if (error instanceof UpstreamHttpException http) {
+                return ProxyResponseEntity.builder().statusCode(http.status()).errorCode(http.errorCode())
+                        .parameter(http.parameter()).requestId(http.requestId()).build();
+            }
+            if (error instanceof java.util.concurrent.CancellationException) {
+                var result = failure(499, "client_disconnected");
+                result.setRequestId(wire.getUpstreamRequestId());
+                return result;
+            }
+            if (error != null || !complete || !started) {
+                String code = error instanceof java.net.SocketTimeoutException ? "upstream_timeout"
+                        : error instanceof IOException ? "upstream_unavailable" : "invalid_stream";
+                var result = failure(502, code);
+                result.setRequestId(wire.getUpstreamRequestId());
+                return result;
+            }
+            return ProxyResponseEntity.builder().statusCode(200).success(true)
+                    .requestId(wire.getUpstreamRequestId()).build();
         }
     }
 

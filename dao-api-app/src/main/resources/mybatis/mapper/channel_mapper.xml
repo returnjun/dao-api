@@ -37,6 +37,28 @@
         WHERE id = #{id}
     </select>
 
+    <select id="lockChannel" resultMap="ChannelMap">
+        SELECT <include refid="allColumns"/> FROM channels WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <select id="syncState" resultType="string">
+        SELECT model_sync_state FROM channels WHERE id = #{id}
+    </select>
+
+    <select id="successfulUpstreamModels" resultType="string">
+        SELECT DISTINCT COALESCE(NULLIF(upstream_model,''),model) COLLATE utf8mb4_bin
+        FROM request_logs
+        WHERE channel_id = #{id} AND status_code BETWEEN 200 AND 299 AND created_at &gt;= #{since}
+    </select>
+
+    <update id="saveSync">
+        UPDATE channels SET model_sync_state = #{state}
+        <if test="models != null">
+            , models = #{models}, updated_at = #{updatedAt}
+        </if>
+        WHERE id = #{id}
+    </update>
+
     <select id="getEnabledChannels" resultMap="ChannelMap">
         SELECT <include refid="allColumns"/>
         FROM channels
@@ -45,7 +67,7 @@
     </select>
 
     <select id="getEnabledModelConfigurations" resultMap="ChannelMap">
-        SELECT id, models, model_mapping FROM channels WHERE status = 1
+        SELECT id, status, models, model_mapping, updated_at FROM channels WHERE status = 1
         ORDER BY priority DESC, weight DESC
     </select>
 
@@ -58,15 +80,23 @@
 
     <update id="updateChannel" parameterType="daoha.top.infrastructure.dao.po.ChannelPO">
         UPDATE channels
-        SET name          = #{name},
+        SET model_sync_state = CASE
+                WHEN BINARY type &lt;=&gt; BINARY #{type}
+                 AND BINARY base_url &lt;=&gt; BINARY #{baseUrl}
+                 AND BINARY api_key &lt;=&gt; BINARY COALESCE(#{apiKey}, api_key)
+                 AND BINARY models &lt;=&gt; BINARY #{models}
+                 AND BINARY model_mapping &lt;=&gt; BINARY #{modelMapping}
+                 AND BINARY config &lt;=&gt; BINARY COALESCE(#{config}, config)
+                THEN model_sync_state ELSE NULL END,
+            name          = #{name},
             type          = #{type},
             base_url      = #{baseUrl},
-            api_key       = #{apiKey},
+            api_key       = COALESCE(#{apiKey}, api_key),
             models        = #{models},
             status        = #{status},
             priority      = #{priority},
             weight        = #{weight},
-            config        = #{config},
+            config        = COALESCE(#{config}, config),
             model_mapping = #{modelMapping},
             updated_at    = #{updatedAt}
         WHERE id = #{id}

@@ -3,12 +3,19 @@ package daoha.top.domain.security.adapter.repository;
 import daoha.top.domain.security.model.entity.SecurityBuiltinRuleEntity;
 import daoha.top.domain.security.model.entity.SecurityCustomRuleEntity;
 import daoha.top.domain.security.model.entity.SecurityFindingEntity;
+import daoha.top.domain.security.model.valobj.SecuritySettings;
 import java.util.List;
 
 /**
  * @author daohaha
  */
 public interface ISecurityRepository {
+    void initializePolicy(SecuritySettings defaults);
+    SecuritySettings readPolicy();
+    int savePolicy(SecuritySettings settings);
+    java.util.Map<String, Long> findingSummary();
+    int expireContent();
+    void registerBuiltin(SecurityBuiltinRuleEntity rule);
     void saveFindings(List<SecurityFindingEntity> findings);
     List<SecurityFindingEntity> getFindingsByLogId(String logId);
 

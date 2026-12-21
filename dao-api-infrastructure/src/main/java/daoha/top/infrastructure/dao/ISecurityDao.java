@@ -1,5 +1,6 @@
 package daoha.top.infrastructure.dao;
 
+import daoha.top.domain.security.model.valobj.SecuritySettings;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import daoha.top.infrastructure.dao.po.SecurityFindingPO;
@@ -14,6 +15,12 @@ import java.util.Map;
 
 @Mapper
 public interface ISecurityDao {
+    void initializePolicy(SecuritySettings defaults);
+    SecuritySettings readPolicy();
+    int savePolicy(SecuritySettings settings);
+    List<Map<String, Object>> findingSummary();
+    int expireContent();
+
     // Findings
     int insertFindings(@Param("findings") List<SecurityFindingPO> findings);
 

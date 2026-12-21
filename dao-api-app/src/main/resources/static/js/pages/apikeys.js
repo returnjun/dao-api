@@ -6,8 +6,13 @@ function gatewayKeyValue(key) {
   return key?.key || key?.apiKey || '';
 }
 
-function copyGatewayKey(id) {
-  const value = id === undefined ? val('key-key') : gatewayKeyValue(findGatewayKey(id));
+async function readGatewayKey(id) {
+  const result = await api('/api-keys/' + encodeURIComponent(id), {cache:'no-store'});
+  return result.code === '0000' ? gatewayKeyValue(result.data) : '';
+}
+
+async function copyGatewayKey(id) {
+  const value = id === undefined ? val('key-key') : await readGatewayKey(id);
   if (!value) return toast('没有可复制的密钥', 'error');
   return copyText(value, '密钥已复制');
 }
@@ -29,7 +34,7 @@ function pgApiKeys(){
     ${keys.map(k=>{
       const kid=k.id||k.keyId||'';
       const kkey=gatewayKeyValue(k);
-      const showFull=state.keyVisible[kid];
+      const showFull=Object.hasOwn(state.keyVisible,kid);
       const pct=k.quotaLimit>0?Math.min(k.quotaUsed/k.quotaLimit*100,100):0;
       const pctColor=pct>=90?'var(--red)':pct>=70?'var(--amber)':'var(--primary)';
       const hasBudget = Number(k.budgetLimitUsd) > 0;
@@ -37,9 +42,9 @@ function pgApiKeys(){
       return `<tr>
       <td class="gateway-key-name">${esc(k.name)}</td>
       <td><div class="gateway-key-field">
-        <span class="gateway-key-value">${showFull?esc(kkey):'••••••••'+esc(kkey.slice(-4))}</span>
+        <span class="gateway-key-value">${showFull?esc(state.keyVisible[kid]):'••••••••'+esc(kkey.slice(-4))}</span>
         <button type="button" class="btn btn-secondary btn-sm gateway-key-copy" data-key-id="${esc(kid)}" onclick="copyGatewayKey(this.dataset.keyId)" aria-label="复制密钥" title="复制完整密钥" ${kid && kkey ? '' : 'disabled'}>${I.copy}复制</button>
-        <button type="button" class="btn btn-secondary btn-sm btn-icon" onclick="toggleKey('${kid}')" title="${showFull?'隐藏':'显示'}">${showFull?I.eyeOff:I.eye}</button>
+        <button type="button" class="btn btn-secondary btn-sm btn-icon" data-key-id="${esc(kid)}" onclick="toggleKey(this.dataset.keyId)" title="${showFull?'隐藏':'显示'}">${showFull?I.eyeOff:I.eye}</button>
       </div></td>
       <td><div class="switch ${(k.status===1?'on':'')}" onclick="toggleKeyStatus('${kid}',${k.status===1?0:1})" title="${k.status===1?'点击禁用':'点击启用'}"><div class="switch-knob"></div></div></td>
       <td>${k.allowedModels?.length ? renderChannelModels(k.allowedModels) : '<span class="tag">全部模型</span>'}</td>
@@ -48,7 +53,7 @@ function pgApiKeys(){
       <td style="color:var(--muted-foreground);font-size:12px">${fmtDate(k.createdAt)}</td>
       <td><div class="row-actions">
         <button class="btn btn-secondary btn-sm btn-icon" onclick="showKeyModal('${kid}')" title="编辑">${I.edit}</button>
-        <button class="btn btn-danger btn-sm btn-icon" onclick="confirmDel('密钥','${esc(k.name)}',()=>delKey('${kid}'))" title="删除">${I.trash}</button>
+        <button class="btn btn-danger btn-sm btn-icon" data-name="${esc(k.name)}" data-id="${esc(kid)}" onclick="confirmDel('密钥',this.dataset.name,()=>delKey(this.dataset.id))" title="删除">${I.trash}</button>
       </div></td>
     </tr>`;
     }).join('')||emptyRow(8,'暂无密钥','点击右上角添加密钥')}
@@ -56,7 +61,7 @@ function pgApiKeys(){
   </div></div></div>`;
 }
 
-async function loadApiKeys(){const r=await api('/api-keys');if(r.code==='0000')state.data.apiKeys=r.data||[];updatePage('apikeys')}
+async function loadApiKeys(){state.keyVisible={};const r=await api('/api-keys');if(r.code==='0000')state.data.apiKeys=r.data||[];updatePage('apikeys')}
 
 function generateGatewayApiKey() {
   return 'sk-daoapi-' + randomKey();
@@ -196,4 +201,19 @@ async function saveModelPrice(button) {
 
 async function delKey(id){const r=await api('/api-keys/'+id,{method:'DELETE'});if(r.code==='0000'){toast('密钥已删除');loadApiKeys();loadDashboard()}else toast(r.info||'删除失败','error')}
 async function toggleKeyStatus(id,status){const r=await api('/api-keys/'+id,{method:'PUT',body:JSON.stringify({status})});if(r.code==='0000'){toast(status===1?'密钥已启用':'密钥已禁用');loadApiKeys()}else toast(r.info||'操作失败','error')}
-function toggleKey(id){if(state.keyVisible[id]){delete state.keyVisible[id]}else{state.keyVisible[id]=true}updatePage('apikeys')}
+async function toggleKey(id) {
+  if (Object.hasOwn(state.keyVisible,id)) {
+    delete state.keyVisible[id];
+  } else {
+    const value = await readGatewayKey(id);
+    if (!value) return toast('读取密钥失败', 'error');
+    state.keyVisible[id] = value;
+    setTimeout(() => {
+      if (Object.hasOwn(state.keyVisible,id)) {
+        delete state.keyVisible[id];
+        updatePage('apikeys');
+      }
+    }, 15000);
+  }
+  updatePage('apikeys');
+}

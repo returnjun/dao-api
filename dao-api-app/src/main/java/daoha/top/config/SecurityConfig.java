@@ -11,6 +11,7 @@ import daoha.top.domain.security.model.valobj.SecuritySettings;
 public class SecurityConfig {
 
     @Bean
+    @org.springframework.boot.context.properties.ConfigurationProperties(prefix = "waliapi.security")
     public SecuritySettings securitySettings() {
         return SecuritySettings.builder()
                 .enabled(true)
@@ -18,9 +19,9 @@ public class SecurityConfig {
                 .scanUnicode(true)
                 .scanTools(true)
                 .scanNetwork(true)
-                .scanResponse(false)
+                .scanResponse(true)
                 .redactSecrets(true)
-                .blockOnCritical(false)
+                .blockOnCritical(true)
                 .build();
     }
 }

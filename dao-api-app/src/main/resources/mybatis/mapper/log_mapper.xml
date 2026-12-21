@@ -35,10 +35,14 @@
     </resultMap>
 
     <sql id="allColumns">
-        id, seq, api_key_id, api_key_name, channel_id, channel_name, model, upstream_model,
+        id, seq, CASE WHEN api_key_id NOT LIKE 'sk-%' AND EXISTS
+            (SELECT 1 FROM api_keys k WHERE k.id = request_logs.api_key_id) THEN api_key_id END AS api_key_id,
+        api_key_name, channel_id, channel_name, model, upstream_model,
         mode, protocol_type, stream, is_retry, status_code, prompt_tokens, completion_tokens, total_tokens,
-        duration_ms, risk_level, risk_score, risk_summary, security_action, sanitized, blocked_reason,
-        client_ip, error_message, request_body, response_choices, trace_id, created_at
+        duration_ms, risk_level, risk_score, security_action, sanitized, client_ip, trace_id, created_at,
+        CASE WHEN audit_version = 1 THEN risk_summary END AS risk_summary,
+        CASE WHEN audit_version = 1 THEN blocked_reason END AS blocked_reason,
+        CASE WHEN audit_version = 1 THEN error_message END AS error_message
     </sql>
 
     <insert id="insertLog" parameterType="daoha.top.infrastructure.dao.po.RequestLogPO">
@@ -46,16 +50,81 @@
                                   model, upstream_model, mode, protocol_type, stream, is_retry,
                                   status_code, prompt_tokens, completion_tokens, total_tokens, duration_ms,
                                   risk_level, risk_score, risk_summary, security_action, sanitized, blocked_reason,
-                                  client_ip, error_message, request_body, response_choices, trace_id, created_at)
+                                  client_ip, error_message, request_body, response_choices, trace_id, created_at, audit_version)
         VALUES (#{id}, #{apiKeyId}, #{apiKeyName}, #{channelId}, #{channelName},
                 #{model}, #{upstreamModel}, #{mode}, #{protocolType}, #{stream}, #{retry},
                 #{statusCode}, #{promptTokens}, #{completionTokens}, #{totalTokens}, #{durationMs},
                 #{riskLevel}, #{riskScore}, #{riskSummary}, #{securityAction}, #{sanitized}, #{blockedReason},
-                #{clientIp}, #{errorMessage}, #{requestBody}, #{responseChoices}, #{traceId}, #{createdAt})
+                #{clientIp}, #{errorMessage},
+                <!-- 长请求开始后可能关闭调试留存，写入时按数据库当前开关再次确认。默认路径无额外查询。 -->
+                <choose>
+                    <when test="requestBody != null">
+                        CASE WHEN (SELECT log_content FROM security_policy WHERE id = 1) = 1 THEN #{requestBody} END,
+                    </when>
+                    <otherwise>NULL,</otherwise>
+                </choose>
+                <choose>
+                    <when test="responseChoices != null">
+                        CASE WHEN (SELECT log_content FROM security_policy WHERE id = 1) = 1 THEN #{responseChoices} END,
+                    </when>
+                    <otherwise>NULL,</otherwise>
+                </choose>
+                #{traceId}, #{createdAt}, 1)
     </insert>
 
-    <select id="getLogById" parameterType="java.lang.String" resultMap="RequestLogMap">
+    <select id="hasAttemptTable" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM information_schema.tables
+                      WHERE table_schema = DATABASE() AND table_name = 'request_log_attempts')
+    </select>
+
+    <insert id="insertAttempts">
+        INSERT INTO request_log_attempts
+            (log_id, attempt_no, channel_id, channel_name, upstream_model, protocol, stream,
+             status_code, error_code, error_param, upstream_request_id, duration_ms,
+             retryable, switched, output_started, adjustments)
+        VALUES
+        <foreach collection="attempts" item="a" separator=",">
+            (#{id}, #{a.sequence}, #{a.channelId}, #{a.channelName}, #{a.upstreamModel}, #{a.protocol}, #{a.stream},
+             #{a.statusCode}, #{a.errorCode}, #{a.parameter}, #{a.requestId}, #{a.durationMs},
+             #{a.retryable}, #{a.switched}, #{a.outputStarted}, #{a.adjustments})
+        </foreach>
+    </insert>
+
+    <resultMap id="ChannelAttemptMap" type="daoha.top.domain.gateway.model.valobj.ChannelAttempt">
+        <constructor>
+            <idArg column="attempt_no" javaType="_int"/>
+            <arg column="channel_id" javaType="string"/>
+            <arg column="channel_name" javaType="string"/>
+            <arg column="upstream_model" javaType="string"/>
+            <arg column="protocol" javaType="string"/>
+            <arg column="stream" javaType="_boolean"/>
+            <arg column="status_code" javaType="_int"/>
+            <arg column="error_code" javaType="string"/>
+            <arg column="error_param" javaType="string"/>
+            <arg column="upstream_request_id" javaType="string"/>
+            <arg column="duration_ms" javaType="_long"/>
+            <arg column="retryable" javaType="_boolean"/>
+            <arg column="switched" javaType="_boolean"/>
+            <arg column="output_started" javaType="_boolean"/>
+            <arg column="adjustments" javaType="string"/>
+        </constructor>
+    </resultMap>
+
+    <select id="getAttempts" resultMap="ChannelAttemptMap">
+        SELECT attempt_no, channel_id, channel_name, upstream_model, protocol, stream,
+               status_code, error_code, error_param, upstream_request_id, duration_ms,
+               retryable, switched, output_started, adjustments
+        FROM request_log_attempts WHERE log_id = #{id} ORDER BY attempt_no
+    </select>
+
+    <select id="getLogById" resultMap="RequestLogMap">
         SELECT <include refid="allColumns"/>
+        <if test="includeContent">
+            , CASE WHEN audit_version = 1 AND created_at &gt;= DATE_SUB(NOW(), INTERVAL
+                (SELECT retention_days FROM security_policy WHERE id = 1 AND log_content = 1) DAY) THEN request_body END AS request_body,
+            CASE WHEN audit_version = 1 AND created_at &gt;= DATE_SUB(NOW(), INTERVAL
+                (SELECT retention_days FROM security_policy WHERE id = 1 AND log_content = 1) DAY) THEN response_choices END AS response_choices
+        </if>
         FROM request_logs
         WHERE id = #{id}
     </select>
@@ -65,7 +134,7 @@
         FROM request_logs
         <where>
             <if test="apiKeyId != null and apiKeyId != ''">
-                AND api_key_id = #{apiKeyId}
+                AND api_key_id = #{apiKeyId} AND EXISTS (SELECT 1 FROM api_keys k WHERE k.id = request_logs.api_key_id)
             </if>
             <if test="channelId != null and channelId != ''">
                 AND channel_id = #{channelId}
@@ -92,7 +161,7 @@
         FROM request_logs
         <where>
             <if test="apiKeyId != null and apiKeyId != ''">
-                AND api_key_id = #{apiKeyId}
+                AND api_key_id = #{apiKeyId} AND EXISTS (SELECT 1 FROM api_keys k WHERE k.id = request_logs.api_key_id)
             </if>
             <if test="channelId != null and channelId != ''">
                 AND channel_id = #{channelId}
@@ -156,12 +225,29 @@
         ORDER BY r.seq DESC
     </select>
 
+    <select id="getLatestChannelTests" resultType="daoha.top.domain.stats.model.valobj.ChannelModelTestSample">
+        SELECT r.channel_id AS channelId, r.model, r.upstream_model AS upstreamModel,
+               <choose><when test="withAttempts">a.protocol</when><otherwise>NULL</otherwise></choose> AS protocol,
+               r.created_at AS testedAt, r.duration_ms AS durationMs, r.status_code AS statusCode, r.trace_id AS traceId
+        FROM request_logs r
+        JOIN (
+            SELECT MAX(t.seq) AS seq
+            FROM request_logs t JOIN channels c ON c.id = t.channel_id
+            WHERE t.mode = 'model_test' AND t.model IS NOT NULL
+            GROUP BY t.channel_id, BINARY t.model
+        ) latest ON latest.seq = r.seq
+        <if test="withAttempts">
+            LEFT JOIN request_log_attempts a ON a.log_id = r.id AND a.attempt_no = 1 AND a.channel_id = r.channel_id
+        </if>
+    </select>
+
     <select id="searchLogs" resultMap="RequestLogMap">
         SELECT <include refid="allColumns"/>
         FROM request_logs
         <where>
             <if test="keyword != null and keyword != ''">
-                AND (error_message LIKE CONCAT('%', #{keyword}, '%')
+                AND (id = #{keyword} OR trace_id = #{keyword}
+                     OR (audit_version = 1 AND error_message LIKE CONCAT('%', #{keyword}, '%'))
                      OR model LIKE CONCAT('%', #{keyword}, '%'))
             </if>
             <if test="apiKeyName != null and apiKeyName != ''">
@@ -192,7 +278,8 @@
         FROM request_logs
         <where>
             <if test="keyword != null and keyword != ''">
-                AND (error_message LIKE CONCAT('%', #{keyword}, '%')
+                AND (id = #{keyword} OR trace_id = #{keyword}
+                     OR (audit_version = 1 AND error_message LIKE CONCAT('%', #{keyword}, '%'))
                      OR model LIKE CONCAT('%', #{keyword}, '%'))
             </if>
             <if test="apiKeyName != null and apiKeyName != ''">

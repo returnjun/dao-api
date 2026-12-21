@@ -22,7 +22,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AppException.class)
     public Response<Void> handleAppException(AppException e) {
-        log.warn("应用异常: code={}, msg={}", e.getCode(), e.getInfo());
+        log.warn("应用异常 code={}", e.getCode());
         return Response.<Void>builder()
                 .code(e.getCode())
                 .info(e.getInfo() != null ? e.getInfo() : e.getMessage())
@@ -31,7 +31,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
     public Response<Void> handleIllegalArgument(IllegalArgumentException e) {
-        log.warn("参数异常: {}", e.getMessage());
+        log.warn("参数异常 type={}", e.getClass().getSimpleName());
         return Response.fail(ResponseCode.ILLEGAL_PARAMETER, e.getMessage());
     }
 
@@ -40,7 +40,10 @@ public class GlobalExceptionHandler {
         if (e instanceof ErrorResponse error) {
             return ResponseEntity.status(error.getStatusCode()).body(error.getBody());
         }
-        log.error("未捕获异常", e);
+        // SQL、JSON 解析与网络错误中可能带有完整参数和凭据，日志仅保留类型和定位点。
+        var source = java.util.Arrays.stream(e.getStackTrace())
+                .filter(frame -> frame.getClassName().startsWith("daoha.top.")).findFirst().orElse(null);
+        log.error("未捕获异常 type={} source={}", e.getClass().getSimpleName(), source);
         return ResponseEntity.internalServerError()
                 .body(Response.fail(ResponseCode.UN_ERROR, "服务器内部错误"));
     }

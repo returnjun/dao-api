@@ -16,7 +16,7 @@
     <div class="login-brand contours">
       <div class="login-wordmark"><img src="/favicon.svg" alt="" width="36" height="36">DaoApi</div>
       <div class="login-route" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div class="login-endpoint"><p>网关接入地址</p><code id="loginEndpoint"></code></div>
+      <div class="login-endpoint"><p id="loginEndpointLabel">网关接入地址</p><code id="loginEndpoint">读取中…</code></div>
     </div>
     <div class="login-form-panel">
       <button type="button" class="icon-button" id="themeBtn" onclick="toggleTheme()" aria-label="切换主题"></button>
@@ -32,8 +32,8 @@
         <p class="login-error" id="loginError" role="alert" hidden></p>
         <button type="submit" id="loginBtn" class="btn btn-primary">登录</button>
       </form>
-      <div class="guest-entry">
-        <button type="button" class="btn btn-secondary" id="guestLogin">以游客身份查看</button>
+      <div class="guest-entry" id="guestEntry" hidden>
+        <button type="button" class="btn btn-secondary" id="guestLogin" disabled>以游客身份查看</button>
         <p>免密浏览可用模型与最近测试耗时</p>
       </div>
     </div>

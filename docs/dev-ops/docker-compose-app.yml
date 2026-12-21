@@ -1,27 +1,123 @@
-# /usr/local/bin/docker-compose -f /docs/dev-ops/environment/environment-docker-compose-2.4.yml up -d
-version: '3.8'
-# docker-compose -f docker-compose-app.yml up -d
-# 你需要修改system为你自身系统的仓库名
+# 在仓库根目录执行 docker compose -f docs/dev-ops/docker-compose-app.yml up -d --build
+name: daoapi
 services:
-  dao-api:
-    image: system/dao-api-app:1.0.0-SNAPSHOT
-    container_name: dao-api
-    restart: on-failure
-    ports:
-      - "8091:8091"
+  mysql:
+    image: mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
+    restart: unless-stopped
     environment:
-      - TZ=PRC
-      - SERVER_PORT=8091
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_HOST: localhost
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/db_root
+      MYSQL_DATABASE: daoapi
+      MYSQL_USER: daoapi
+      MYSQL_PASSWORD_FILE: /run/secrets/db_app
+    secrets: [db_root, db_app]
+    networks: [storage]
     volumes:
-      - ./log:/data/log
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+      - db:/var/lib/mysql
+      - ./mysql/sql/waliapi.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./mysql/sql/migration_20261002_ratelimit.sql:/docker-entrypoint-initdb.d/02-rate.sql:ro
+      - ./mysql/sql/migration_20261002_parity.sql:/docker-entrypoint-initdb.d/03-parity.sql:ro
+      - ./mysql/sql/private_grants.sql:/docker-entrypoint-initdb.d/04-grants.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "--protocol=tcp", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+      start_period: 30s
+
+  dao-api:
+    image: ${DAOAPI_IMAGE:-daoapi:private}
+    build:
+      context: ../../dao-api-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: prod
+      SERVER_ADDRESS: 0.0.0.0
+      DAOAPI_ALLOWED_CLIENTS: "${DAOAPI_ALLOWED_CLIENTS:-${DAOAPI_CLIENT_PREFIX:-10.246.89}.10}"
+      DAOAPI_CONSOLE_PEER: "${DAOAPI_MGMT_PREFIX:-10.246.90}.3"
+      DAOAPI_GATEWAY_BASE_URL: http://dao-api:8091/v1
+    secrets:
+      - source: db_app
+        target: spring.datasource.password
+      - source: admin_password
+        target: daoapi.admin.password
+      - source: channel_master
+        target: DAOAPI_CHANNEL_MASTER_KEY
     networks:
-      - my-network
+      clients:
+        ipv4_address: "${DAOAPI_CLIENT_PREFIX:-10.246.89}.2"
+      control:
+        ipv4_address: "${DAOAPI_MGMT_PREFIX:-10.246.90}.2"
+      storage: {}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "3", "http://127.0.0.1:8091/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 9
+      start_period: 35s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  console:
+    image: nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    restart: unless-stopped
+    depends_on:
+      dao-api:
+        condition: service_healthy
+    user: "101:101"
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./app/console.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - target: 8080
+        published: "${DAOAPI_CONSOLE_PORT:-8899}"
+        host_ip: 127.0.0.1
+        protocol: tcp
+    networks:
+      control:
+        ipv4_address: "${DAOAPI_MGMT_PREFIX:-10.246.90}.3"
 
 networks:
-  my-network:
-    driver: bridge
+  clients:
+    internal: true
+    ipam:
+      config:
+        - subnet: "${DAOAPI_CLIENT_PREFIX:-10.246.89}.0/24"
+          ip_range: "${DAOAPI_CLIENT_PREFIX:-10.246.89}.128/25"
+  storage:
+    internal: true
+  # 网关通过此独立网络连接上游，业务容器不要加入。
+  control:
+    ipam:
+      config:
+        - subnet: "${DAOAPI_MGMT_PREFIX:-10.246.90}.0/29"
+          ip_range: "${DAOAPI_MGMT_PREFIX:-10.246.90}.4/30"
+volumes:
+  db: {}
+secrets:
+  db_root:
+    file: "${DAOAPI_SECRETS_DIR:-./secrets}/db_root"
+  db_app:
+    file: "${DAOAPI_SECRETS_DIR:-./secrets}/db_app"
+  admin_password:
+    file: "${DAOAPI_SECRETS_DIR:-./secrets}/admin_password"
+  channel_master:
+    file: "${DAOAPI_SECRETS_DIR:-./secrets}/channel_master"

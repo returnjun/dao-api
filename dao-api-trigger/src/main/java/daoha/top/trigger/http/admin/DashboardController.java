@@ -46,8 +46,9 @@ public class DashboardController {
     }
 
     @GetMapping("/logs/{id}")
-    public Response<RequestLogDTO> getLog(@PathVariable String id) {
-        return Response.success(dashboardService.getLog(id));
+    public Response<RequestLogDTO> getLog(@PathVariable String id,
+                                         @RequestParam(defaultValue = "true") boolean includeContent) {
+        return Response.success(dashboardService.getLog(id, includeContent));
     }
 
     @DeleteMapping("/logs/{id}")

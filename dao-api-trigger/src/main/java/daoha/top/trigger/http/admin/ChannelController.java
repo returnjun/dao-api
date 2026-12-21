@@ -3,8 +3,10 @@ package daoha.top.trigger.http.admin;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 import daoha.top.api.IChannelService;
+import daoha.top.api.IModelSyncService;
 import daoha.top.api.dto.*;
 import daoha.top.api.response.Response;
+import daoha.top.types.enums.ResponseCode;
 
 import java.util.List;
 
@@ -27,9 +29,27 @@ import java.util.List;
 public class ChannelController {
 
     private final IChannelService channelService;
+    private final IModelSyncService syncService;
 
-    public ChannelController(IChannelService channelService) {
+    public ChannelController(IChannelService channelService, IModelSyncService syncService) {
         this.channelService = channelService;
+        this.syncService = syncService;
+    }
+
+    @PostMapping(value = "/discover-models", consumes = "application/json")
+    public Response<ModelDiscoveryDTO> discoverModels(@RequestBody ModelDiscoveryRequest request) {
+        return Response.success(syncService.preview(request));
+    }
+
+    @PostMapping("/{id}/sync-models")
+    public Response<ModelSyncResultDTO> syncModels(@PathVariable String id,
+                    @RequestParam(defaultValue = "false") boolean replaceWildcard) {
+        return Response.success(syncService.sync(id, replaceWildcard));
+    }
+
+    @GetMapping("/{id}/model-sync")
+    public Response<ModelSyncResultDTO> modelSync(@PathVariable String id) {
+        return Response.success(syncService.lastResult(id));
     }
 
     /** 列出全部渠道（含停用渠道，便于管理台展示完整列表）。 */
@@ -63,10 +83,8 @@ public class ChannelController {
     @PutMapping("/{id}")
     public Response<Boolean> update(@PathVariable String id, @RequestBody ChannelDTO channel) {
         channel.setId(id);
-        return Response.<Boolean>builder()
-                .code("0000").info("成功")
-                .data(channelService.updateChannel(channel))
-                .build();
+        return channelService.updateChannel(channel) ? Response.success(true)
+                : Response.fail(ResponseCode.UN_ERROR, "渠道或模型列表已变更，请刷新后重新编辑");
     }
 
     /** 启停渠道（status=1 启用/0 停用）；停用后 /v1/models 聚合与路由计划立即排除该渠道。 */

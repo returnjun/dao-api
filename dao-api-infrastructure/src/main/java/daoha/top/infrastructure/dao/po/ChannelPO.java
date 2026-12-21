@@ -11,11 +11,13 @@ public class ChannelPO {
     private String name;
     private String type;
     private String baseUrl;
+    @lombok.ToString.Exclude
     private String apiKey;
     private String models;        // JSON string
     private Integer status;
     private Integer priority;
     private Integer weight;
+    @lombok.ToString.Exclude
     private String config;        // JSON string
     private String modelMapping;  // JSON string
     private String lastTestAt;

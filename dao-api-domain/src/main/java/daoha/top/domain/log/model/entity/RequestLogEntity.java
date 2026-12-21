@@ -1,9 +1,12 @@
 package daoha.top.domain.log.model.entity;
 
+import daoha.top.domain.gateway.model.valobj.ChannelAttempt;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import java.util.List;
 /**
  * @author daohaha
  */
@@ -42,4 +45,6 @@ public class RequestLogEntity {
     private String responseChoices;
     private String traceId;
     private String createdAt;
+    /** 逐次渠道调用，仅写入与单条详情使用。 */
+    private List<ChannelAttempt> attempts;
 }

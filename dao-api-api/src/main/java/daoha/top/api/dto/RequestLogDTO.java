@@ -6,7 +6,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.util.List;
-import java.util.Map;
 /**
  * @author daohaha
  */
@@ -25,6 +24,7 @@ public class RequestLogDTO {
     private String model;
     private String upstreamModel;
     private String mode;
+    private String protocolType;
     private Integer statusCode;
     private Long promptTokens;
     private Long completionTokens;
@@ -43,4 +43,11 @@ public class RequestLogDTO {
     private String requestBody;
     private String responseChoices;
     private String createdAt;
+    /** 仅在单条请求详情返回。未迁移的实例返回 null，历史日志返回空数组。 */
+    private List<Attempt> attempts;
+
+    public record Attempt(int sequence, String channelId, String channelName, String upstreamModel,
+                          String protocol, boolean stream, int statusCode, String errorCode,
+                          String parameter, String requestId, long durationMs, boolean retryable,
+                          boolean switched, boolean outputStarted, String adjustments) {}
 }

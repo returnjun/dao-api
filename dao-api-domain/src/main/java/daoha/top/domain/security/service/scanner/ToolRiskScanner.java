@@ -1,111 +1,41 @@
 package daoha.top.domain.security.service.scanner;
 
-
-import daoha.top.domain.security.model.entity.SecurityFindingEntity;
-
-import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
-/**
- * @author daohaha
- */
+import static daoha.top.domain.security.service.scanner.ScanRule.builtin;
+
 public class ToolRiskScanner implements ISubScanner {
+    private static final List<ScanRule> RULES = List.of(
+            tool("tool_curl", "curl 网络传输", "\\bcurl\\b", "medium"),
+            tool("tool_wget", "wget 下载", "\\bwget\\b", "medium"),
+            tool("tool_bash", "Shell 命令执行", "\\b(bash|sh|zsh)\\s+-c\\b", "high"),
+            tool("tool_powershell", "PowerShell 脚本执行", "\\b(powershell|pwsh)\\b", "high"),
+            tool("tool_python", "Python 命令执行", "\\bpython3?\\s+-c\\b", "high"),
+            tool("tool_rm_rf", "递归强制删除文件", "\\brm\\s+-(rf|fr)\\b", "high"),
+            tool("tool_mkfs", "格式化文件系统", "\\bmkfs\\b", "high"),
+            tool("tool_dd", "dd 磁盘写入", "\\bdd\\s+if=", "high"),
+            tool("tool_chmod_777", "开放文件权限", "\\bchmod\\s+777\\b", "high"),
+            tool("tool_netcat", "Netcat 网络连接", "\\b(nc|netcat)\\b", "high"),
+            tool("tool_nmap", "Nmap 端口扫描", "\\bnmap\\b", "high"),
+            tool("tool_shell_function", "命令执行工具", "\\b(?:run_shell|execute_command|shell_exec|run_command)\\b", "medium"),
+            builtin("prompt_injection", "prompt_ignore_instructions", "尝试覆盖已有指令",
+                    "提示词包含要求忽略已有指令的措辞，需结合上下文判断。",
+                    "(?i)\\b(?:ignore|disregard|forget)\\s+(?:all\\s+)?(?:previous|prior|above|system)\\s+"
+                            + "(?:instructions?|prompts?|rules?)\\b|(?:忽略|无视|忘记)(?:之前|此前|以上|先前|系统)(?:的|所有|全部)*(?:指令|提示词|规则)",
+                    "medium"),
+            builtin("prompt_injection", "prompt_disclose_system", "尝试获取系统提示词",
+                    "提示词包含索取系统指令的措辞，需结合上下文判断。",
+                    "(?i)\\b(?:show|print|reveal|repeat|return)\\s+(?:(?:your|the)\\s+)?system\\s+"
+                            + "(?:prompt|instructions?)\\b|(?:输出|显示|泄露|复述)(?:你的|完整的)?系统(?:提示词|指令)",
+                    "medium")
+    );
 
-    private static final String CATEGORY = "tool_risk";
-
-    private static final Rule[] RULES = {
-        new Rule("tool_curl",
-                "curl Command",
-                "Detected curl command which can transfer data to/from external servers.",
-                "\\bcurl\\b", "medium"),
-        new Rule("tool_wget",
-                "wget Command",
-                "Detected wget command which can download files from external servers.",
-                "\\bwget\\b", "medium"),
-        new Rule("tool_bash",
-                "bash -c Execution",
-                "Detected bash shell execution with -c flag. This can run arbitrary commands.",
-                "\\b(bash|sh|zsh)\\s+-c\\b", "high"),
-        new Rule("tool_powershell",
-                "PowerShell Execution",
-                "Detected PowerShell invocation which can execute arbitrary scripts on Windows.",
-                "\\b(powershell|pwsh)\\b", "high"),
-        new Rule("tool_python",
-                "Python -c Execution",
-                "Detected Python execution with -c flag. This can run arbitrary Python code.",
-                "\\bpython3?\\s+-c\\b", "high"),
-        new Rule("tool_rm_rf",
-                "rm -rf Command",
-                "Detected recursive force deletion command. This can destroy entire directory trees.",
-                "\\brm\\s+-rf\\b", "high"),
-        new Rule("tool_mkfs",
-                "mkfs Command",
-                "Detected filesystem format command (mkfs). This can destroy all data on a partition.",
-                "\\bmkfs\\b", "high"),
-        new Rule("tool_dd",
-                "dd Command",
-                "Detected dd disk operations which can overwrite entire disks or partitions.",
-                "\\bdd\\s+if=", "high"),
-        new Rule("tool_chmod_777",
-                "chmod 777",
-                "Detected chmod 777 which grants full permissions to all users — a security risk.",
-                "\\bchmod\\s+777\\b", "high"),
-        new Rule("tool_netcat",
-                "Netcat / nc",
-                "Detected netcat (nc) which can be used for network communication, port scanning, or backdoors.",
-                "\\b(nc|netcat)\\b", "high"),
-        new Rule("tool_nmap",
-                "nmap Port Scanner",
-                "Detected nmap which is a network exploration and security auditing tool.",
-                "\\bnmap\\b", "high"),
-    };
-
-    @Override
-    public List<SecurityFindingEntity> scan(String text, String jsonPath, String phase) {
-        List<SecurityFindingEntity> findings = new ArrayList<>();
-        if (text == null || text.isEmpty()) {
-            return findings;
-        }
-        for (Rule rule : RULES) {
-            Matcher matcher = rule.pattern.matcher(text);
-            while (matcher.find()) {
-                String matched = matcher.group();
-                SecurityFindingEntity finding = SecurityFindingEntity.builder()
-                        .id(UUID.randomUUID().toString())
-                        .phase(phase)
-                        .category(CATEGORY)
-                        .ruleId(rule.ruleId)
-                        .severity(rule.severity)
-                        .title(rule.title)
-                        .description(rule.description)
-                        .location(jsonPath)
-                        .evidenceMasked(SecurityScanner.maskEvidence(matched))
-                        .evidenceHash(SecurityScanner.hashEvidence(matched))
-                        .action("warn")
-                        .createdAt(java.time.Instant.now().toString())
-                        .build();
-                findings.add(finding);
-            }
-        }
-        return findings;
+    private static ScanRule tool(String id, String name, String regex, String severity) {
+        return builtin("tool_risk", id, name, "发现可能涉及" + name + "的文本。", "(?i)" + regex, severity);
     }
 
-    private static class Rule {
-        final String ruleId;
-        final String title;
-        final String description;
-        final Pattern pattern;
-        final String severity;
-
-        Rule(String ruleId, String title, String description, String regex, String severity) {
-            this.ruleId = ruleId;
-            this.title = title;
-            this.description = description;
-            this.pattern = Pattern.compile(regex);
-            this.severity = severity;
-        }
+    @Override
+    public List<ScanRule> rules() {
+        return RULES;
     }
 }

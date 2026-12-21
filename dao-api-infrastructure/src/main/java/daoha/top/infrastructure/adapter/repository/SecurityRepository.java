@@ -11,6 +11,7 @@ import daoha.top.infrastructure.dao.po.SecurityBuiltinRulePO;
 import daoha.top.infrastructure.dao.po.SecurityCustomRulePO;
 import daoha.top.infrastructure.dao.po.SecurityFindingPO;
 
+import daoha.top.domain.security.model.valobj.SecuritySettings;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -27,6 +28,49 @@ public class SecurityRepository implements ISecurityRepository {
 
     public SecurityRepository(ISecurityDao securityDao) {
         this.securityDao = securityDao;
+    }
+
+    @Override
+    public void initializePolicy(SecuritySettings defaults) { securityDao.initializePolicy(defaults); }
+
+    @Override
+    public SecuritySettings readPolicy() { return securityDao.readPolicy(); }
+
+    @Override
+    public int savePolicy(SecuritySettings settings) { return securityDao.savePolicy(settings); }
+
+    @Override
+    public java.util.Map<String, Long> findingSummary() {
+        long total = 0, high = 0, blocked = 0, redacted = 0, warned = 0;
+        for (var row : securityDao.findingSummary()) {
+            long hits = ((Number) row.get("hits")).longValue();
+            total += hits;
+            if ("high".equals(row.get("severity")) || "critical".equals(row.get("severity"))) high += hits;
+            switch (String.valueOf(row.get("action"))) {
+                case "block" -> blocked += hits;
+                case "redact", "sanitize" -> redacted += hits;
+                case "warn" -> warned += hits;
+            }
+        }
+        return java.util.Map.of("total", total, "high", high, "blocked", blocked, "redacted", redacted, "warned", warned);
+    }
+
+    @Override
+    public int expireContent() { return securityDao.expireContent(); }
+
+    @Override
+    public void registerBuiltin(SecurityBuiltinRuleEntity rule) {
+        SecurityBuiltinRulePO po = new SecurityBuiltinRulePO();
+        po.setId(rule.getRuleId());
+        po.setRuleId(rule.getRuleId());
+        po.setCategory(rule.getCategory());
+        po.setName(rule.getName());
+        po.setSeverity(rule.getSeverity());
+        po.setPattern(rule.getPattern());
+        po.setDescription(rule.getDescription());
+        po.setAction(rule.getAction());
+        po.setEnabled(rule.getEnabled());
+        securityDao.insertBuiltinRule(po);
     }
 
     @Override
@@ -74,7 +118,7 @@ public class SecurityRepository implements ISecurityRepository {
         if (po.getEnabled() == null) po.setEnabled(1);
         securityDao.insertCustomRule(po);
         rule.setId(po.getId());
-        return rule;
+        return toCustomEntity(po);
     }
 
     @Override

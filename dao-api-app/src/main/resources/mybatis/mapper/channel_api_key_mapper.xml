@@ -52,7 +52,7 @@
     <update id="update" parameterType="daoha.top.infrastructure.dao.po.ChannelApiKeyPO">
         UPDATE channel_api_keys
         SET name       = #{name},
-            api_key    = #{apiKey},
+            api_key    = COALESCE(#{apiKey}, api_key),
             weight     = #{weight},
             status     = #{status},
             updated_at = #{updatedAt}

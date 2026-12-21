@@ -45,7 +45,7 @@ waliapi:
     scan-unicode: true
     scan-tools: true
     scan-network: true
-    scan-response: false
+    scan-response: true
     redact-secrets: true
     block-on-critical: true
 

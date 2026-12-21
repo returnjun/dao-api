@@ -7,19 +7,35 @@ function fmtBytes(n){if(!n)return'0 B';const u=['B','KB','MB','GB'];let i=0;whil
 function relTime(d){if(!d)return'-';const now=Date.now();const t=new Date(d).getTime();const s=Math.floor((now-t)/1000);if(s<60)return s+'秒前';if(s<3600)return Math.floor(s/60)+'分钟前';if(s<86400)return Math.floor(s/3600)+'小时前';return Math.floor(s/86400)+'天前'}
 function emptyState(title,desc,action){return`<div class="empty">${I.empty}<div class="empty-title">${esc(title)}</div><div class="empty-desc">${esc(desc||'')}</div>${action||''}</div>`}
 function emptyRow(cols,title,desc){return`<tr><td colspan="${cols}">${emptyState(title,desc)}</td></tr>`}
-function randomKey(){return Array.from({length:32},()=>'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random()*36)]).join('')}
+function randomKey(){return Array.from(crypto.getRandomValues(new Uint8Array(24)),byte=>byte.toString(16).padStart(2,'0')).join('')}
 function formatJSON(str){try{return JSON.stringify(JSON.parse(str),null,2)}catch(e){return str}}
-function riskBadge(r){
-  if(!r||r==='Clean'||r==='LOW'||r==='Low')return'<span class="badge badge-green">Clean</span>';
-  if(r==='MEDIUM'||r==='Medium')return'<span class="badge badge-amber">'+esc(r)+'</span>';
-  if(r==='High'||r==='HIGH'||r==='Critical'||r==='CRITICAL')return'<span class="badge badge-red">'+esc(r)+'</span>';
-  return'<span class="badge badge-slate">'+esc(r||'Clean')+'</span>';
+const riskLevels = {info:'提示', low:'低危', medium:'中危', high:'高危', critical:'严重'};
+const securityActions = {allow:'放行', warn:'告警', redact:'脱敏', block:'阻断'};
+
+function auditBadge(value, labels, colors) {
+  const key = String(value || '').toLowerCase();
+  const label = Object.hasOwn(labels, key) ? labels[key] : value || '—';
+  const color = Object.hasOwn(colors, key) ? colors[key] : 'slate';
+  return '<span class="badge badge-' + color + '">' + esc(label) + '</span>';
 }
-function securityActionBadge(a){
-  if(!a||a==='Allow')return'<span class="badge badge-green">Allow</span>';
-  if(a==='Sanitize')return'<span class="badge badge-amber">Sanitize</span>';
-  if(a==='Block')return'<span class="badge badge-red">Block</span>';
-  return'<span class="badge badge-slate">'+esc(a)+'</span>';
+
+function riskBadge(value) {
+  return auditBadge(value, {...riskLevels, clean:'未发现风险', unscanned:'未扫描'},
+    {clean:'green', low:'blue', medium:'amber', high:'red', critical:'red'});
+}
+
+function securityActionBadge(value) {
+  return auditBadge(value, {...securityActions, audit:'仅审计', sanitize:'脱敏'},
+    {allow:'green', warn:'amber', redact:'purple', sanitize:'purple', block:'red'});
+}
+
+function auditPager(page, hasNext, handler) {
+  if (page === 1 && !hasNext) return '';
+  return `<div class="audit-pager">
+    <button class="btn btn-secondary btn-sm" onclick="${handler}(${page - 1})" ${page <= 1 ? 'disabled' : ''}>上一页</button>
+    <span>第 ${page} 页</span>
+    <button class="btn btn-secondary btn-sm" onclick="${handler}(${page + 1})" ${hasNext ? '' : 'disabled'}>下一页</button>
+  </div>`;
 }
 
 function statusBadge(on){return on?'<span class="badge badge-green">启用</span>':'<span class="badge badge-slate">禁用</span>'}
@@ -45,7 +61,13 @@ function showModal(html){
   document.getElementById('modalContent').innerHTML=html;
   document.getElementById('modalOverlay').classList.add('show');
 }
-function closeModal(){document.getElementById('modalOverlay').classList.remove('show')}
+function closeModal(){
+  document.getElementById('modalOverlay').classList.remove('show');
+  const form=document.getElementById('channel-discovery');
+  if(form)form.dispatchEvent(new Event('dispose'));
+  const password=document.querySelector('#modalContent #ch-key');
+  if(password)password.value='';
+}
 
 // 确认删除
 function confirmDel(type,name,callback){

@@ -2,6 +2,41 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="daoha.top.infrastructure.dao.ISecurityDao">
 
+    <insert id="initializePolicy">
+        INSERT INTO security_policy (id, enabled, mode, scan_unicode, scan_tools, scan_network, scan_response,
+                                     redact_secrets, block_on_critical, log_content, retention_days)
+        VALUES (1, #{enabled}, #{mode}, #{scanUnicode}, #{scanTools}, #{scanNetwork}, #{scanResponse},
+                #{redactSecrets}, #{blockOnCritical}, #{logContent}, #{retentionDays})
+        ON DUPLICATE KEY UPDATE id = 1
+    </insert>
+
+    <select id="readPolicy" resultType="daoha.top.domain.security.model.valobj.SecuritySettings">
+        SELECT version, enabled, mode, scan_unicode AS scanUnicode, scan_tools AS scanTools,
+               scan_network AS scanNetwork, scan_response AS scanResponse, redact_secrets AS redactSecrets,
+               block_on_critical AS blockOnCritical, log_content AS logContent, retention_days AS retentionDays
+        FROM security_policy WHERE id = 1
+    </select>
+
+    <update id="savePolicy">
+        UPDATE security_policy SET enabled = #{enabled}, mode = #{mode}, scan_unicode = #{scanUnicode},
+            scan_tools = #{scanTools}, scan_network = #{scanNetwork}, scan_response = #{scanResponse},
+            redact_secrets = #{redactSecrets}, block_on_critical = #{blockOnCritical},
+            log_content = #{logContent}, retention_days = #{retentionDays}, version = version + 1
+        WHERE id = 1 AND version = #{version}
+    </update>
+
+    <update id="expireContent">
+        UPDATE request_logs SET request_body = NULL, response_choices = NULL
+        WHERE audit_version = 1 AND (request_body IS NOT NULL OR response_choices IS NOT NULL)
+          AND created_at &lt; DATE_SUB(NOW(), INTERVAL (SELECT retention_days FROM security_policy WHERE id = 1) DAY)
+        LIMIT 1000
+    </update>
+
+    <select id="findingSummary" resultType="java.util.Map">
+        SELECT LOWER(severity) AS severity, LOWER(action) AS action, COUNT(*) AS hits
+        FROM security_findings GROUP BY LOWER(severity), LOWER(action)
+    </select>
+
     <!-- Security Findings -->
     <resultMap id="SecurityFindingMap" type="daoha.top.infrastructure.dao.po.SecurityFindingPO">
         <id column="id" property="id"/>
@@ -87,7 +122,9 @@
         INSERT INTO security_builtin_rules (id, category, rule_id, name, description, severity,
                                             pattern, action, enabled, created_at, updated_at)
         VALUES (#{id}, #{category}, #{ruleId}, #{name}, #{description}, #{severity},
-                #{pattern}, #{action}, #{enabled}, #{createdAt}, #{updatedAt})
+                #{pattern}, #{action}, #{enabled}, NOW(), NOW())
+        ON DUPLICATE KEY UPDATE category = #{category}, name = #{name}, description = #{description},
+            pattern = #{pattern}, action = #{action}
     </insert>
 
     <update id="updateBuiltinRuleToggle">
@@ -131,7 +168,7 @@
 
     <update id="updateBuiltinRule">
         UPDATE security_builtin_rules
-        SET enabled = #{enabled},
+        SET enabled = COALESCE(#{enabled}, enabled),
             <if test="severity != null and severity != ''">
                 severity = #{severity},
             </if>
@@ -143,7 +180,7 @@
         SELECT id, log_id, phase, category, rule_id, severity, title, description,
                location, evidence_masked, evidence_hash, action, created_at
         FROM security_findings
-        ORDER BY created_at DESC
+        ORDER BY created_at DESC, id DESC
         LIMIT #{offset}, #{limit}
     </select>
 

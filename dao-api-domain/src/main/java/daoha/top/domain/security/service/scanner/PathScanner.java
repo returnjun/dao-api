@@ -1,111 +1,30 @@
 package daoha.top.domain.security.service.scanner;
 
-
-import daoha.top.domain.security.model.entity.SecurityFindingEntity;
-
-import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
-/**
- * @author daohaha
- */
+import static daoha.top.domain.security.service.scanner.ScanRule.builtin;
+
 public class PathScanner implements ISubScanner {
+    private static final List<ScanRule> RULES = List.of(
+            path("path_env_file", "环境变量文件", "\\.env\\b"),
+            path("path_env_variant", "环境专用变量文件", "\\.env\\.(local|production|development)"),
+            path("path_ssh_dir", "SSH 配置目录", "~/\\.ssh/"),
+            path("path_ssh_key", "SSH 密钥或配置", "/\\.ssh/(id_rsa|id_ed25519|config)"),
+            path("path_aws_dir", "AWS 配置目录", "~/\\.aws/"),
+            path("path_aws_credentials", "AWS 凭证文件", "/\\.aws/credentials"),
+            path("path_system_passwd", "系统用户文件", "/etc/passwd"),
+            path("path_system_shadow", "系统密码文件", "/etc/shadow"),
+            path("path_system_hosts", "主机名配置", "/etc/hosts"),
+            path("path_mysql", "MySQL 数据目录", "/var/lib/mysql/"),
+            path("path_postgresql", "PostgreSQL 数据目录", "/var/lib/postgresql/")
+    );
 
-    private static final String CATEGORY = "path";
-
-    private static final Rule[] RULES = {
-        new Rule("path_env_file",
-                ".env File Reference",
-                "Detected reference to a .env file which may contain environment secrets.",
-                "\\.env\\b", "high"),
-        new Rule("path_env_variant",
-                ".env Variant File Reference",
-                "Detected reference to an environment-specific .env file.",
-                "\\.env\\.(local|production|development)", "high"),
-        new Rule("path_ssh_dir",
-                "SSH Directory Reference",
-                "Detected reference to the ~/.ssh/ directory which contains private keys.",
-                "~/\\.ssh/", "high"),
-        new Rule("path_ssh_key",
-                "SSH Private Key Reference",
-                "Detected reference to an SSH private key file (id_rsa, id_ed25519, or config).",
-                "/\\.ssh/(id_rsa|id_ed25519|config)", "high"),
-        new Rule("path_aws_dir",
-                "AWS Directory Reference",
-                "Detected reference to the ~/.aws/ directory which contains AWS credentials.",
-                "~/\\.aws/", "high"),
-        new Rule("path_aws_credentials",
-                "AWS Credentials File Reference",
-                "Detected reference to the AWS credentials file.",
-                "/\\.aws/credentials", "high"),
-        new Rule("path_system_passwd",
-                "/etc/passwd Reference",
-                "Detected reference to /etc/passwd which exposes system user information.",
-                "/etc/passwd", "high"),
-        new Rule("path_system_shadow",
-                "/etc/shadow Reference",
-                "Detected reference to /etc/shadow which exposes password hashes.",
-                "/etc/shadow", "high"),
-        new Rule("path_system_hosts",
-                "/etc/hosts Reference",
-                "Detected reference to /etc/hosts which may reveal internal network configuration.",
-                "/etc/hosts", "high"),
-        new Rule("path_mysql",
-                "MySQL Data Directory Reference",
-                "Detected reference to MySQL data directory.",
-                "/var/lib/mysql/", "high"),
-        new Rule("path_postgresql",
-                "PostgreSQL Data Directory Reference",
-                "Detected reference to PostgreSQL data directory.",
-                "/var/lib/postgresql/", "high"),
-    };
-
-    @Override
-    public List<SecurityFindingEntity> scan(String text, String jsonPath, String phase) {
-        List<SecurityFindingEntity> findings = new ArrayList<>();
-        if (text == null || text.isEmpty()) {
-            return findings;
-        }
-        for (Rule rule : RULES) {
-            Matcher matcher = rule.pattern.matcher(text);
-            while (matcher.find()) {
-                String matched = matcher.group();
-                SecurityFindingEntity finding = SecurityFindingEntity.builder()
-                        .id(UUID.randomUUID().toString())
-                        .phase(phase)
-                        .category(CATEGORY)
-                        .ruleId(rule.ruleId)
-                        .severity(rule.severity)
-                        .title(rule.title)
-                        .description(rule.description)
-                        .location(jsonPath)
-                        .evidenceMasked(SecurityScanner.maskEvidence(matched))
-                        .evidenceHash(SecurityScanner.hashEvidence(matched))
-                        .action("warn")
-                        .createdAt(java.time.Instant.now().toString())
-                        .build();
-                findings.add(finding);
-            }
-        }
-        return findings;
+    private static ScanRule path(String id, String name, String regex) {
+        return builtin("path", id, name, "引用了" + name + "的路径。", regex, "high");
     }
 
-    private static class Rule {
-        final String ruleId;
-        final String title;
-        final String description;
-        final Pattern pattern;
-        final String severity;
-
-        Rule(String ruleId, String title, String description, String regex, String severity) {
-            this.ruleId = ruleId;
-            this.title = title;
-            this.description = description;
-            this.pattern = Pattern.compile(regex);
-            this.severity = severity;
-        }
+    @Override
+    public List<ScanRule> rules() {
+        return RULES;
     }
 }

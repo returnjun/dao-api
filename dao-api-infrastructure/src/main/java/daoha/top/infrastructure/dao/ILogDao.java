@@ -3,9 +3,11 @@ package daoha.top.infrastructure.dao;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import daoha.top.infrastructure.dao.po.RequestLogPO;
+import daoha.top.domain.gateway.model.valobj.ChannelAttempt;
 import daoha.top.domain.log.model.entity.LogStatsEntity;
 import daoha.top.domain.stats.model.valobj.RecentRequest;
 import daoha.top.domain.stats.model.valobj.ModelTestSample;
+import daoha.top.domain.stats.model.valobj.ChannelModelTestSample;
 
 import java.util.List;
 import java.util.Map;
@@ -17,7 +19,13 @@ import java.util.Map;
 public interface ILogDao {
     int insertLog(RequestLogPO log);
 
-    RequestLogPO getLogById(@Param("id") String id);
+    boolean hasAttemptTable();
+
+    int insertAttempts(@Param("id") String id, @Param("attempts") List<ChannelAttempt> attempts);
+
+    List<ChannelAttempt> getAttempts(@Param("id") String id);
+
+    RequestLogPO getLogById(@Param("id") String id, @Param("includeContent") boolean includeContent);
 
     List<RequestLogPO> queryLogs(@Param("offset") int offset,
                                  @Param("limit") int limit,
@@ -42,6 +50,8 @@ public interface ILogDao {
     List<RecentRequest> getRecentActivity(@Param("limit") int limit);
 
     List<ModelTestSample> getLatestModelTests();
+
+    List<ChannelModelTestSample> getLatestChannelTests(@Param("withAttempts") boolean withAttempts);
 
     /** 高级日志搜索 */
     List<RequestLogPO> searchLogs(@Param("offset") int offset,

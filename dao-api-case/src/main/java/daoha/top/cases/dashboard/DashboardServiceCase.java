@@ -110,8 +110,9 @@ public class DashboardServiceCase implements IDashboardService {
     }
 
     @Override
-    public RequestLogDTO getLog(String id) {
-        return toDTO(logRepository.getLogById(id));
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public RequestLogDTO getLog(String id, boolean includeContent) {
+        return toDTO(logRepository.getLogById(id, includeContent));
     }
 
     @Override
@@ -136,6 +137,7 @@ public class DashboardServiceCase implements IDashboardService {
                 .model(entity.getModel())
                 .upstreamModel(entity.getUpstreamModel())
                 .mode(entity.getMode())
+                .protocolType(entity.getProtocolType())
                 .statusCode(entity.getStatusCode())
                 .promptTokens(entity.getPromptTokens())
                 .completionTokens(entity.getCompletionTokens())
@@ -154,6 +156,12 @@ public class DashboardServiceCase implements IDashboardService {
                 .requestBody(entity.getRequestBody())
                 .responseChoices(entity.getResponseChoices())
                 .createdAt(entity.getCreatedAt())
+                .attempts(entity.getAttempts() == null ? null : entity.getAttempts().stream()
+                        .map(a -> new RequestLogDTO.Attempt(a.sequence(), a.channelId(), a.channelName(),
+                                a.upstreamModel(), a.protocol(), a.stream(), a.statusCode(), a.errorCode(),
+                                a.parameter(), a.requestId(), a.durationMs(), a.retryable(), a.switched(),
+                                a.outputStarted(), a.adjustments()))
+                        .toList())
                 .build();
     }
 

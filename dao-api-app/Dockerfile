@@ -1,17 +1,6 @@
-# 基础镜像，可以先执行 docker pull openjdk:17-jdk-slim
-FROM openjdk:17-jdk-slim
-
-# 作者
-MAINTAINER xiaofuge
-
-# 配置
-ENV PARAMS=""
-
-# 时区
-ENV TZ=PRC
-RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
-
-# 添加应用
-ADD target/dao-api-app.jar /dao-api-app.jar
-
-ENTRYPOINT ["sh","-c","java -jar $JAVA_OPTS /dao-api-app.jar $PARAMS"]
+FROM eclipse-temurin:17-jre-jammy@sha256:2e23d4436b5716a6dda6c323d8b60838bb0f573f1689e5c3ad87c6a7088a20d4
+WORKDIR /opt/daoapi
+COPY --chown=10001:10001 target/dao-api-app.jar app.jar
+ENV SPRING_PROFILES_ACTIVE=prod TZ=Asia/Shanghai
+USER 10001:10001
+ENTRYPOINT ["java","-XX:MaxRAMPercentage=60","-Dfile.encoding=UTF-8","-jar","app.jar"]

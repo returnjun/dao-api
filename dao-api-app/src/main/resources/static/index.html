@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/components.css">
   <link rel="stylesheet" href="/css/pages.css">
+  <link rel="stylesheet" href="/css/channel-discovery.css">
+  <link rel="stylesheet" href="/css/model-tests.css">
   <link rel="stylesheet" href="/css/dashboard.css">
   <script src="/js/theme.js"></script>
   <script src="/js/session.js"></script>
@@ -24,9 +26,9 @@
       <nav class="sidebar-nav" id="nav" aria-label="主导航"></nav>
       <div class="sidebar-bottom">
         <div class="endpoint-card contours">
-          <div class="endpoint-heading"><span id="endpointIcon"></span>网关接入地址</div>
-          <code id="endpointUrl"></code>
-          <button type="button" id="copyEndpoint" class="endpoint-copy">复制地址</button>
+          <div class="endpoint-heading"><span id="endpointIcon"></span><span id="endpointLabel">网关接入地址</span></div>
+          <code id="endpointUrl">读取中…</code>
+          <button type="button" id="copyEndpoint" class="endpoint-copy" disabled>复制地址</button>
         </div>
         <button type="button" id="logoutBtn" class="logout-button" onclick="doLogout()">退出登录</button>
       </div>
@@ -72,6 +74,7 @@
   <script src="/js/components.js"></script>
   <script src="/js/pages/dashboard.js"></script>
   <script src="/js/pages/channels.js"></script>
+  <script src="/js/pages/channel-discovery.js"></script>
   <script src="/js/pages/models.js"></script>
   <script src="/js/pages/apikeys.js"></script>
   <script src="/js/pages/logs.js"></script>

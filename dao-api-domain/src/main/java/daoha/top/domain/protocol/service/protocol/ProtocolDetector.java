@@ -11,6 +11,16 @@ import java.util.Map;
  */
 public class ProtocolDetector {
 
+    /** 明确的网关入口优先于请求头和字段推断，避免将同样使用 input 的向量请求识别为 Responses。 */
+    public static ProtocolFormatVO detect(String path, Map<String, String> headers, String body) {
+        if ("/v1/responses".equals(path)) return ProtocolFormatVO.RESPONSES;
+        if ("/v1/messages".equals(path)) return ProtocolFormatVO.ANTHROPIC;
+        if (path != null && path.startsWith("/v1/") && !"/v1/models/test".equals(path)) {
+            return ProtocolFormatVO.OPENAI;
+        }
+        return detect(headers, body);
+    }
+
     /**
      * 检测请求的协议格式
      *

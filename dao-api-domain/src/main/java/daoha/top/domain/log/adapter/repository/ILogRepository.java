@@ -11,7 +11,7 @@ import java.util.List;
 public interface ILogRepository {
     void insertLog(RequestLogEntity log);
 
-    RequestLogEntity getLogById(String id);
+    RequestLogEntity getLogById(String id, boolean includeContent);
 
     List<RequestLogEntity> queryLogs(int offset, int limit, String apiKeyId, String channelId,
                                      String model, String riskLevel, String startTime, String endTime);

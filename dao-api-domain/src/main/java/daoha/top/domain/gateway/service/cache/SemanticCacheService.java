@@ -2,6 +2,7 @@ package daoha.top.domain.gateway.service.cache;
 
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
+import daoha.top.domain.channel.model.entity.ChannelEntity;
 import lombok.extern.slf4j.Slf4j;
 import daoha.top.domain.gateway.adapter.repository.ISemanticCacheRepository;
 import daoha.top.domain.gateway.model.entity.SemanticCacheEntity;
@@ -18,7 +19,7 @@ import java.util.UUID;
 /**
  * 语义缓存服务 —— 对齐 Rust 版 semantic_cache 能力。
  * <p>
- * 以「model + 规范化请求体」计算 SHA-256 缓存键做精确命中；
+ * 以项目、接口、当前路由及规范化请求体计算 SHA-256 缓存键做精确命中；
  * 命中直接返回缓存响应并累计命中次数，未命中放行网关并在成功后回填。
  * 流式请求不缓存。
  *
@@ -42,28 +43,19 @@ public class SemanticCacheService {
         return settings.isEnabled();
     }
 
-    /**
-     * 计算缓存键：model + 规范化后的请求体。
-     * <p>
-     * 剔除 stream/temperature/top_p 等不影响回答语义的字段，
-     * 否则同一提问因随机采样参数不同而无法命中。
-     * 规范化会对 JSON 对象做键排序（递归到嵌套层级），保证同一语义的请求
-     * 即使字段顺序不同也生成相同键。解析失败返回 null（本次不做缓存）。
-     */
-    public String buildKey(String model, String requestBody) {
+    /** 仅使用当前有权访问的路由元数据。无可用路由时不得返回旧缓存。 */
+    public static String buildKey(String apiKeyId, String endpoint, List<ChannelEntity> routes, String requestBody) {
+        if (apiKeyId == null || apiKeyId.isBlank() || routes == null || routes.isEmpty()) return null;
         try {
             JSONObject json = JSON.parseObject(requestBody);
-            if (json != null) {
-                json.remove("stream");
-                json.remove("temperature");
-                json.remove("top_p");
-                json.remove("n");
-                json.remove("user");
-            }
-            String canonicalBody = json != null
-                    ? ((JSONObject) canonicalize(json)).toJSONString()
-                    : String.valueOf(requestBody);
-            String canonical = model + "|" + canonicalBody;
+            if (json == null || !(json.get("model") instanceof String model)) return null;
+            // 不序列化完整实体或凭据。渠道下线、映射变更、配置更新均使旧缓存失效。
+            List<String[]> identities = routes.stream()
+                    .sorted(java.util.Comparator.comparing(ChannelEntity::getId))
+                    .map(route -> new String[] {route.getId(), route.upstreamModel(model), route.getUpdatedAt()})
+                    .toList();
+            // n、采样参数、user 等均属于请求语义。只统一 JSON 对象字段顺序。
+            String canonical = JSON.toJSONString(new Object[] {apiKeyId, endpoint, identities, canonicalize(json)});
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] hash = digest.digest(canonical.getBytes(StandardCharsets.UTF_8));
             StringBuilder sb = new StringBuilder();
@@ -72,7 +64,7 @@ public class SemanticCacheService {
             }
             return sb.toString();
         } catch (Exception e) {
-            log.warn("Failed to build semantic cache key", e);
+            log.warn("Failed to build semantic cache key");
             return null;
         }
     }
@@ -81,8 +73,7 @@ public class SemanticCacheService {
      * JSON 键排序规范化：递归将 JSONObject 转为 TreeMap（按键的字典序），
      * JSONArray 保持元素原序（数组顺序本身有语义），确保序列化结果稳定。
      */
-    @SuppressWarnings("unchecked")
-    private Object canonicalize(Object value) {
+    private static Object canonicalize(Object value) {
         if (value instanceof JSONObject) {
             Map<String, Object> sorted = new java.util.TreeMap<>();
             for (Map.Entry<String, Object> entry : ((JSONObject) value).entrySet()) {
@@ -112,7 +103,7 @@ public class SemanticCacheService {
             repository.recordHit(entity.getId());
             return entity;
         } catch (Exception e) {
-            log.warn("Semantic cache lookup failed", e);
+            log.warn("Semantic cache lookup failed");
             return null;
         }
     }
@@ -121,19 +112,15 @@ public class SemanticCacheService {
      * 回填缓存（仅非流式成功响应）。
      * 写入路径同样只做尽力而为：条数超限时先尝试清过期，失败不影响主请求。
      */
-    public void store(String model, String requestBody, String responseBody,
+    public synchronized void store(String model, String key, String responseBody,
                       long promptTokens, long completionTokens, long totalTokens) {
-        if (!settings.isEnabled() || responseBody == null || responseBody.isEmpty()) return;
+        if (!settings.isEnabled() || key == null || responseBody == null || responseBody.isEmpty()) return;
         try {
-            // 超容量时先清理过期
-            Map<String, Object> stats = repository.stats();
-            long entries = stats.get("entries") instanceof Number n ? n.longValue() : 0;
-            if (settings.getMaxEntries() > 0 && entries >= settings.getMaxEntries()) {
+            // 同一实例串行判断回填容量。过期清理后仍满时跳过回填，不驱逐其他项目的有效响应。
+            if (settings.getMaxEntries() > 0 && atCapacity()) {
                 repository.evictExpired();
+                if (atCapacity()) return;
             }
-
-            String key = buildKey(model, requestBody);
-            if (key == null) return;
 
             String now = LocalDateTime.now().format(FMT);
             String expiresAt = LocalDateTime.now().plusMinutes(settings.getTtlMinutes()).format(FMT);
@@ -141,8 +128,8 @@ public class SemanticCacheService {
                     .id(UUID.randomUUID().toString().replace("-", ""))
                     .cacheKey(key)
                     .model(model)
-                    .requestBody(truncate(requestBody))
-                    .responseBody(truncate(responseBody))
+                    .requestBody(null)
+                    .responseBody(responseBody)
                     .promptTokens(promptTokens)
                     .completionTokens(completionTokens)
                     .totalTokens(totalTokens)
@@ -151,8 +138,12 @@ public class SemanticCacheService {
                     .expiresAt(expiresAt)
                     .build());
         } catch (Exception e) {
-            log.warn("Semantic cache store failed", e);
+            log.warn("Semantic cache store failed");
         }
+    }
+
+    private boolean atCapacity() {
+        return repository.stats().get("entries") instanceof Number n && n.longValue() >= settings.getMaxEntries();
     }
 
     /** 管理台：最近缓存列表 */
@@ -170,11 +161,4 @@ public class SemanticCacheService {
         return repository.stats();
     }
 
-    /** 超长内容截断到 64KB 后再入库，防止大响应把存储撑爆 */
-    private String truncate(String s) {
-        if (s != null && s.length() > 65536) {
-            return s.substring(0, 65536);
-        }
-        return s;
-    }
 }

@@ -15,6 +15,12 @@ public interface IChannelDao {
 
     ChannelPO getChannel(@Param("id") String id);
 
+    ChannelPO lockChannel(@Param("id") String id);
+    String syncState(@Param("id") String id);
+    List<String> successfulUpstreamModels(@Param("id") String id, @Param("since") String since);
+    int saveSync(@Param("id") String id, @Param("state") String state,
+                 @Param("models") String models, @Param("updatedAt") String updatedAt);
+
     List<ChannelPO> getEnabledChannels();
     List<ChannelPO> getEnabledModelConfigurations();
 

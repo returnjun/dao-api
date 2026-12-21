@@ -1,5 +1,7 @@
 package daoha.top.config;
 
+import daoha.top.trigger.auth.DeploymentAccess;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
@@ -13,17 +15,21 @@ import org.springframework.web.filter.CorsFilter;
 public class CorsConfig {
 
     @Bean
-    public CorsFilter corsFilter() {
+    public FilterRegistrationBean<CorsFilter> corsFilter(DeploymentAccess access) {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        // 管理台模型测试使用会话凭证，仅接受同源浏览器请求。
-        source.registerCorsConfiguration("/api/v1/model-tests/**", new CorsConfiguration());
+        // 所有管理接口均使用浏览器会话。新接口默认同源，不继承下方的网关跨域策略。
+        source.registerCorsConfiguration("/api/v1/**", new CorsConfiguration());
         CorsConfiguration config = new CorsConfiguration();
-        config.addAllowedOriginPattern("*");
-        config.addAllowedHeader("*");
-        config.addAllowedMethod("*");
-        config.setAllowCredentials(true);
-        config.setMaxAge(3600L);
+        if (!access.privateMode()) {
+            config.addAllowedOriginPattern("*");
+            config.addAllowedHeader("*");
+            config.addAllowedMethod("*");
+            config.setMaxAge(3600L);
+        }
         source.registerCorsConfiguration("/**", config);
-        return new CorsFilter(source);
+        var registration = new FilterRegistrationBean<>(new CorsFilter(source));
+        // 在读取凭证和请求体之前拒绝管理端跨域访问，同时让网关合法的预检正常返回。
+        registration.setOrder(0);
+        return registration;
     }
 }

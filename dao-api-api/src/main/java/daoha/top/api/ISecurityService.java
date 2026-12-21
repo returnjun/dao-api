@@ -4,12 +4,18 @@ import daoha.top.api.dto.SecurityBuiltinRuleDTO;
 import daoha.top.api.dto.SecurityCustomRuleDTO;
 import daoha.top.api.dto.SecurityFindingDTO;
 
+import daoha.top.api.dto.SecuritySettingsDTO;
+import java.util.Map;
 import java.util.List;
 
 /**
  * @author daohaha
  */
 public interface ISecurityService {
+
+    SecuritySettingsDTO settings();
+    SecuritySettingsDTO saveSettings(SecuritySettingsDTO value);
+    Map<String, Long> summary();
 
     // ==================== 内置规则 ====================
 

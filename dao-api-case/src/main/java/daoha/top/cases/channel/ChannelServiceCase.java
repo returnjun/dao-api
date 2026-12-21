@@ -4,7 +4,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import daoha.top.api.dto.*;
 import daoha.top.domain.channel.adapter.port.IChannelAdaptor;
+import daoha.top.domain.channel.adapter.port.IModelCatalogPort;
+import daoha.top.domain.channel.service.catalog.ModelCatalogPolicy;
+import daoha.top.domain.channel.model.valobj.ModelCatalogException;
 import daoha.top.domain.channel.adapter.repository.IChannelRepository;
+import daoha.top.domain.channel.adapter.repository.IModelSyncRepository;
+import org.springframework.transaction.annotation.Transactional;
 import daoha.top.domain.channel.model.entity.ApiKeyEntity;
 import daoha.top.domain.channel.model.entity.ChannelApiKeyEntity;
 import daoha.top.domain.channel.model.entity.ChannelEntity;
@@ -15,6 +20,9 @@ import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
 
 import java.math.BigDecimal;
+import java.net.URI;
+import java.util.LinkedHashMap;
+import java.util.Objects;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -47,11 +55,16 @@ import java.util.stream.Collectors;
 public class ChannelServiceCase implements IChannelServiceCase {
 
     private final IChannelRepository channelRepository;
+    private final IModelSyncRepository syncRepository;
+    private final IModelCatalogPort catalog;
     // 渠道类型 → 适配器 注册表：构造时从容器收集全部 IChannelAdaptor 实现
     private final Map<String, IChannelAdaptor> adaptorMap;
 
-    public ChannelServiceCase(IChannelRepository channelRepository, List<IChannelAdaptor> adaptors) {
+    public ChannelServiceCase(IChannelRepository channelRepository, List<IChannelAdaptor> adaptors,
+                              IModelSyncRepository syncRepository, IModelCatalogPort catalog) {
         this.channelRepository = channelRepository;
+        this.syncRepository = syncRepository;
+        this.catalog = catalog;
         this.adaptorMap = adaptors.stream()
                 .collect(Collectors.toMap(IChannelAdaptor::getType, Function.identity(), (a, b) -> a, ConcurrentHashMap::new));
     }
@@ -74,6 +87,22 @@ public class ChannelServiceCase implements IChannelServiceCase {
     @Override
     public ChannelDTO createChannel(ChannelDTO dto) {
         ChannelEntity entity = toEntity(dto);
+        validateDestination(entity);
+        if (isMaskedKey(entity.getApiKey())) throw new IllegalArgumentException("请填写真实的上游凭据");
+        if (dto.getDiscoveredModels() != null) {
+            if (entity.getBaseUrl() == null || entity.getBaseUrl().isBlank()
+                    || entity.getType() != ChannelTypeVO.OLLAMA && missingKey(entity.getApiKey())) {
+                throw new IllegalArgumentException("请填写渠道地址和有效的上游凭据");
+            }
+            var config = new LinkedHashMap<String, Object>();
+            if (entity.getConfig() != null) config.putAll(entity.getConfig());
+            config.put(ModelCatalogPolicy.EXCLUSIONS,
+                    ModelCatalogPolicy.excludedFrom(dto.getDiscoveredModels(), entity.getModels()));
+            config.put("probeMode", "models");
+            entity.setModels(entity.getModels().stream().distinct().toList());
+            entity.setConfig(config);
+        }
+        checkStorage(entity.getModels(), entity.getConfig());
         if (entity.getId() == null || entity.getId().isEmpty()) {
             entity.setId(UUID.randomUUID().toString());
         }
@@ -83,8 +112,97 @@ public class ChannelServiceCase implements IChannelServiceCase {
 
     /** 全量更新渠道实体。 */
     @Override
+    @Transactional
     public boolean updateChannel(ChannelDTO dto) {
-        return channelRepository.updateChannel(toEntity(dto));
+        ChannelEntity current = syncRepository.lockChannel(dto.getId());
+        if (current == null || (dto.getOriginalModels() != null && !dto.getOriginalModels().equals(
+                current.getModels() == null ? List.of() : current.getModels()))) return false;
+        return applyUpdate(current, toEntity(dto));
+    }
+
+    /** 读取接口永远不发送原凭据。留空或掩码时由 SQL 保持原列，避免读改写覆盖密钥轮换。 */
+    private boolean applyUpdate(ChannelEntity current, ChannelEntity next) {
+        next.setId(current.getId());
+        boolean keepKey = missingKey(next.getApiKey());
+        if (keepKey) next.setApiKey(null);
+        var config = new LinkedHashMap<String, Object>();
+        if (current.getConfig() != null) config.putAll(current.getConfig());
+        if (next.getConfig() != null) config.putAll(next.getConfig());
+        if (config.containsKey(ModelCatalogPolicy.EXCLUSIONS)) {
+            var excluded = new java.util.LinkedHashSet<>(ModelCatalogPolicy.exclusions(config));
+            if (next.getModels() == null || next.getModels().isEmpty()) {
+                excluded.clear();
+            } else {
+                if (current.getModels() != null) excluded.addAll(current.getModels());
+                excluded.removeAll(new java.util.HashSet<>(next.getModels()));
+            }
+            config.put(ModelCatalogPolicy.EXCLUSIONS, List.copyOf(excluded));
+        }
+        checkStorage(next.getModels(), config);
+        if (config.get("path") != null) validatePath(config.get("path"));
+        boolean redirect = !Objects.equals(current.getBaseUrl(), next.getBaseUrl())
+                || current.getType() != next.getType()
+                || !Objects.equals(config.get("path"), current.getConfig() == null ? null : current.getConfig().get("path"));
+        if (redirect) {
+            validateDestination(next);
+            if (keepKey && current.getApiKey() != null && !current.getApiKey().isBlank()) {
+                throw new IllegalArgumentException("更改上游地址或渠道类型时，请重新填写供应商密钥");
+            }
+            if ((current.getConfig() != null && current.getConfig().containsKey("headers"))
+                    || !channelRepository.listChannelKeys(current.getId()).isEmpty()) {
+                throw new IllegalArgumentException("渠道含自定义请求头或密钥池，更换上游请新建渠道");
+            }
+        }
+        next.setConfig(Objects.equals(config, current.getConfig()) ? null : config);
+        return channelRepository.updateChannel(next);
+    }
+
+    private static void checkStorage(List<String> models, Map<String, Object> config) {
+        if (JSON.toJSONString(models).getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 65535
+                || JSON.toJSONString(config).getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 65535) {
+            throw new IllegalArgumentException("渠道配置过大，请精简模型列表后重试");
+        }
+    }
+
+    private static void validatePath(Object path) {
+        if (!(path instanceof String value) || !value.startsWith("/") || value.startsWith("//")
+                || value.contains("\\") || value.contains("?") || value.contains("#")) {
+            throw new IllegalArgumentException("自定义接口路径须为不含查询参数的相对路径");
+        }
+    }
+
+    private static void validateDestination(ChannelEntity channel) {
+        if (channel.getBaseUrl() != null && !channel.getBaseUrl().isBlank() && publicUrl(channel.getBaseUrl()) == null) {
+            throw new IllegalArgumentException("Base URL 应使用 HTTP(S)，不能包含用户凭据、查询参数或片段");
+        }
+        if (channel.getConfig() != null && channel.getConfig().get("path") != null) {
+            validatePath(channel.getConfig().get("path"));
+        }
+    }
+
+    private static String publicUrl(String raw) {
+        if (raw == null) return null;
+        try {
+            URI url = URI.create(raw);
+            return ("https".equalsIgnoreCase(url.getScheme()) || "http".equalsIgnoreCase(url.getScheme()))
+                    && url.getHost() != null && url.getRawUserInfo() == null && url.getRawQuery() == null
+                    && url.getRawFragment() == null ? raw : null;
+        } catch (IllegalArgumentException invalid) {
+            return null;
+        }
+    }
+
+    /** 自定义 headers 及其他扩展值可能携带任意凭证，仅输出管理界面使用的非敏感开关。 */
+    private static Map<String, Object> publicConfig(Map<String, Object> config) {
+        if (config == null) return null;
+        var visible = new LinkedHashMap<String, Object>();
+        if (config.get("modelSyncEnabled") instanceof Boolean b) visible.put("modelSyncEnabled", b);
+        if (config.get("readTimeoutSeconds") instanceof Number n) visible.put("readTimeoutSeconds", n);
+        if ("models".equals(config.get("probeMode"))) visible.put("probeMode", "models");
+        if (config.containsKey(ModelCatalogPolicy.EXCLUSIONS)) {
+            visible.put(ModelCatalogPolicy.EXCLUSIONS, List.copyOf(ModelCatalogPolicy.exclusions(config)));
+        }
+        return visible;
     }
 
     /** 删除渠道。 */
@@ -121,7 +239,8 @@ public class ChannelServiceCase implements IChannelServiceCase {
         }
 
         IChannelAdaptor adaptor = adaptorMap.get(entity.getType().getValue());
-        if (adaptor == null) {
+        boolean directory = entity.getConfig() != null && "models".equals(entity.getConfig().get("probeMode"));
+        if (adaptor == null && !directory) {
             return TestChannelResultDTO.builder()
                     .channelId(id)
                     .success(false)
@@ -134,12 +253,15 @@ public class ChannelServiceCase implements IChannelServiceCase {
         boolean ok;
         String message;
         try {
-            ok = adaptor.test(entity);
+            ok = directory ? checkCatalog(entity) : adaptor.test(entity);
             message = ok ? "Channel connectivity test passed" : "Upstream returned an error response";
-        } catch (Exception e) {
-            log.error("Channel test error for [{}]", entity.getName(), e);
+        } catch (ModelCatalogException e) {
             ok = false;
-            message = "Test failed: " + e.getMessage();
+            message = e.getMessage();
+        } catch (Exception e) {
+            log.warn("Channel test failed id={} type={}", entity.getId(), e.getClass().getSimpleName());
+            ok = false;
+            message = "Channel connectivity test failed";
         }
         long duration = System.currentTimeMillis() - start;
 
@@ -147,7 +269,7 @@ public class ChannelServiceCase implements IChannelServiceCase {
         try {
             channelRepository.updateTestResult(id, ok);
         } catch (Exception e) {
-            log.warn("Failed to persist test result for channel [{}]", entity.getName(), e);
+            log.warn("Failed to persist channel test id={} type={}", entity.getId(), e.getClass().getSimpleName());
         }
 
         return TestChannelResultDTO.builder()
@@ -156,6 +278,24 @@ public class ChannelServiceCase implements IChannelServiceCase {
                 .message(message)
                 .durationMs(duration)
                 .build();
+    }
+
+    /** 发现导入的渠道只探测目录，不因定时健康检查调用首个模型产生费用。 */
+    private boolean checkCatalog(ChannelEntity channel) {
+        var keys = channelRepository.getEnabledChannelKeys(channel.getId());
+        if (keys.isEmpty()) return hasConfiguredModel(channel, catalog.discover(channel));
+        for (var key : keys) {
+            var source = ChannelEntity.builder().baseUrl(channel.getBaseUrl()).type(channel.getType())
+                    .config(channel.getConfig()).apiKey(key.getApiKey()).build();
+            if (!hasConfiguredModel(channel, catalog.discover(source))) return false;
+        }
+        return true;
+    }
+
+    private boolean hasConfiguredModel(ChannelEntity channel, List<String> ids) {
+        if (channel.getModels() == null || channel.getModels().isEmpty()) return !ids.isEmpty();
+        var listed = new java.util.HashSet<>(ids);
+        return channel.configuredModelNames().stream().map(channel::upstreamModel).anyMatch(listed::contains);
     }
 
     /** 列出数据面 API Key。 */
@@ -181,9 +321,8 @@ public class ChannelServiceCase implements IChannelServiceCase {
             throw new IllegalArgumentException("请输入密钥名称");
         }
         ApiKeyEntity entity = toApiKeyEntity(dto);
-        if (entity.getId() == null || entity.getId().isEmpty()) {
-            entity.setId(UUID.randomUUID().toString());
-        }
+        // ID 将进入请求日志和审计事件，独立于管理员提交的凭据。
+        entity.setId(UUID.randomUUID().toString());
         if (entity.getKey() == null || entity.getKey().isEmpty()) {
             entity.setKey("sk-daoapi-" + UUID.randomUUID().toString().replace("-", ""));
         }
@@ -201,7 +340,9 @@ public class ChannelServiceCase implements IChannelServiceCase {
         if (dto.getId() == null || dto.getId().isBlank()) {
             throw new IllegalArgumentException("缺少密钥 ID");
         }
-        return channelRepository.updateApiKey(toApiKeyEntity(dto));
+        ApiKeyEntity entity = toApiKeyEntity(dto);
+        if (entity.getKey() != null && entity.getKey().startsWith("********")) entity.setKey(null);
+        return channelRepository.updateApiKey(entity);
     }
 
     /** 删除数据面 API Key（删除后该 Key 立即 401）。 */
@@ -265,11 +406,14 @@ public class ChannelServiceCase implements IChannelServiceCase {
      * weight 缺省 1、status 缺省 1（启用）——保证新 Key 即刻参与加权采样。
      */
     @Override
+    @Transactional
     public ChannelApiKeyDTO createChannelKey(ChannelApiKeyDTO dto) {
         ChannelApiKeyEntity entity = toChannelKeyEntity(dto);
+        if (missingKey(entity.getApiKey())) throw new IllegalArgumentException("请填写真实的上游凭据");
         if (entity.getChannelId() == null || entity.getChannelId().isEmpty()) {
             throw new IllegalArgumentException("channelId is required");
         }
+        if (syncRepository.lockChannel(entity.getChannelId()) == null) throw new IllegalArgumentException("渠道不存在");
         if (entity.getWeight() == null) entity.setWeight(1);
         if (entity.getStatus() == null) entity.setStatus(1);
         ChannelApiKeyEntity created = channelRepository.createChannelKey(entity);
@@ -279,7 +423,16 @@ public class ChannelServiceCase implements IChannelServiceCase {
     /** 更新 Key 池条目（换 Key 值/调权重/启停）。 */
     @Override
     public boolean updateChannelKey(ChannelApiKeyDTO dto) {
-        return channelRepository.updateChannelKey(toChannelKeyEntity(dto));
+        if (dto.getId() == null || dto.getId().isBlank()) throw new IllegalArgumentException("缺少渠道密钥 ID");
+        ChannelApiKeyEntity current = channelRepository.getChannelKey(dto.getId());
+        if (current == null) return false;
+        ChannelApiKeyEntity next = toChannelKeyEntity(dto);
+        next.setId(current.getId());
+        if (missingKey(next.getApiKey())) next.setApiKey(null);
+        if (next.getWeight() == null) next.setWeight(current.getWeight());
+        if (next.getStatus() == null) next.setStatus(current.getStatus());
+        if (next.getName() == null) next.setName(current.getName());
+        return channelRepository.updateChannelKey(next);
     }
 
     /** 从 Key 池移除单个 Key。 */
@@ -302,12 +455,12 @@ public class ChannelServiceCase implements IChannelServiceCase {
 
     // ==================== 导入导出 ====================
 
-    /** Key 掩码：保留前缀与末 4 位，中间以 **** 代替 */
+    /** 固定掩码，不保留凭据的任何片段。 */
     private static final String MASK_SUFFIX = "****";
 
     /**
      * 导出全部渠道配置（含 Key 池）。
-     * 安全规则：主 Key 与池内 Key 一律掩码（前缀 + **** + 末 4 位），
+     * 安全规则：主 Key 与池内 Key 一律使用固定掩码，
      * 与 {@link #isMaskedKey} 配合实现"导出即脱敏、导入保原值"的闭环。
      */
     @Override
@@ -318,13 +471,13 @@ public class ChannelServiceCase implements IChannelServiceCase {
             json.put("id", channel.getId());
             json.put("name", channel.getName());
             json.put("type", channel.getType() != null ? channel.getType().getValue() : null);
-            json.put("baseUrl", channel.getBaseUrl());
+            json.put("baseUrl", publicUrl(channel.getBaseUrl()));
             json.put("apiKey", maskKey(channel.getApiKey()));
             json.put("models", channel.getModels());
             json.put("status", channel.getStatus());
             json.put("priority", channel.getPriority());
             json.put("weight", channel.getWeight());
-            json.put("config", channel.getConfig());
+            json.put("config", publicConfig(channel.getConfig()));
             json.put("modelMapping", channel.getModelMapping());
             // Key 池（掩码导出）
             List<Map<String, Object>> keyPool = new ArrayList<>();
@@ -350,6 +503,7 @@ public class ChannelServiceCase implements IChannelServiceCase {
      * 非法条目逐条跳过记入 warnings，不因单条失败中断整批导入。
      */
     @Override
+    @Transactional
     public ChannelImportResultDTO importChannels(List<Object> channels) {
         int imported = 0, updated = 0, skipped = 0;
         List<String> warnings = new ArrayList<>();
@@ -362,9 +516,10 @@ public class ChannelServiceCase implements IChannelServiceCase {
             JSONObject json;
             try {
                 json = (JSONObject) JSON.toJSON(item);
+                if (json == null) throw new IllegalArgumentException();
             } catch (Exception e) {
                 skipped++;
-                warnings.add("Skipped invalid channel entry: " + e.getMessage());
+                warnings.add("Skipped invalid channel entry");
                 continue;
             }
             String name = json.getString("name");
@@ -376,7 +531,7 @@ public class ChannelServiceCase implements IChannelServiceCase {
             }
 
             String incomingKey = json.getString("apiKey");
-            boolean keyMasked = isMaskedKey(incomingKey);
+            boolean keyMasked = missingKey(incomingKey);
 
             // 按 id 优先、name 次之匹配已有渠道
             ChannelEntity existing = null;
@@ -389,16 +544,34 @@ public class ChannelServiceCase implements IChannelServiceCase {
             }
 
             if (existing != null) {
-                // 更新：掩码 Key 保留原值
+                // 与单渠道更新相同，持锁后重新核对目标和原凭据。
+                existing = syncRepository.lockChannel(existing.getId());
+                if (existing == null) {
+                    skipped++;
+                    warnings.add("Channel removed during import");
+                    continue;
+                }
                 ChannelEntity upd = toEntityFromImport(json, existing.getId());
-                if (keyMasked) upd.setApiKey(existing.getApiKey());
-                channelRepository.updateChannel(upd);
+                try {
+                    applyUpdate(existing, upd);
+                } catch (IllegalArgumentException invalid) {
+                    skipped++;
+                    warnings.add("Channel update skipped: " + invalid.getMessage());
+                    continue;
+                }
                 updated++;
                 if (keyMasked) warnings.add("Channel [" + name + "]: masked key detected, kept existing key");
                 importKeyPool(json, existing.getId(), warnings);
             } else {
                 // 新建：掩码 Key 无法回填，置空并警告
                 ChannelEntity created = toEntityFromImport(json, null);
+                try {
+                    validateDestination(created);
+                } catch (IllegalArgumentException invalid) {
+                    skipped++;
+                    warnings.add("Channel creation skipped: " + invalid.getMessage());
+                    continue;
+                }
                 if (keyMasked) {
                     created.setApiKey("");
                     warnings.add("Channel [" + name + "]: new channel with masked key, please fill in the API key manually");
@@ -424,7 +597,7 @@ public class ChannelServiceCase implements IChannelServiceCase {
         for (Object ko : (List<?>) poolObj) {
             JSONObject keyJson = (JSONObject) JSON.toJSON(ko);
             String apiKey = keyJson.getString("apiKey");
-            if (isMaskedKey(apiKey)) {
+            if (missingKey(apiKey)) {
                 warnings.add("Channel key pool: masked key skipped for channel " + channelId);
                 continue;
             }
@@ -468,13 +641,12 @@ public class ChannelServiceCase implements IChannelServiceCase {
         return key != null && (key.contains(MASK_SUFFIX) || key.matches(".*\\*{3,}.*"));
     }
 
-    /** Key 掩码：sk- 前缀（或任意前 3 位）+ **** + 末 4 位；短 Key（≤8 位）整体掩码。 */
+    private boolean missingKey(String key) {
+        return key == null || key.isBlank() || isMaskedKey(key);
+    }
+
     private String maskKey(String key) {
-        if (key == null || key.isEmpty()) return "";
-        if (key.length() <= 8) return MASK_SUFFIX;
-        String prefix = key.startsWith("sk-") ? "sk-" : key.substring(0, 3);
-        String tail = key.substring(key.length() - 4);
-        return prefix + MASK_SUFFIX + tail;
+        return key == null || key.isBlank() ? "" : MASK_SUFFIX;
     }
 
     // ==================== Conversion ====================
@@ -486,7 +658,7 @@ public class ChannelServiceCase implements IChannelServiceCase {
                 .id(entity.getId())
                 .channelId(entity.getChannelId())
                 .name(entity.getName())
-                .apiKey(entity.getApiKey())
+                .apiKey(maskKey(entity.getApiKey()))
                 .weight(entity.getWeight())
                 .status(entity.getStatus())
                 .createdAt(entity.getCreatedAt())
@@ -514,13 +686,13 @@ public class ChannelServiceCase implements IChannelServiceCase {
                 .id(entity.getId())
                 .name(entity.getName())
                 .type(entity.getType() != null ? entity.getType().getValue() : null)
-                .baseUrl(entity.getBaseUrl())
-                .apiKey(entity.getApiKey())
+                .baseUrl(publicUrl(entity.getBaseUrl()))
+                .apiKey(maskKey(entity.getApiKey()))
                 .models(entity.getModels())
                 .status(entity.getStatus())
                 .priority(entity.getPriority())
                 .weight(entity.getWeight())
-                .config(entity.getConfig())
+                .config(publicConfig(entity.getConfig()))
                 .modelMapping(entity.getModelMapping())
                 .lastTestAt(entity.getLastTestAt())
                 .lastTestOk(entity.getLastTestOk())

@@ -1,21 +1,19 @@
 package daoha.top.domain.security.service.scanner;
 
 import daoha.top.domain.security.model.entity.SecurityFindingEntity;
+import daoha.top.domain.security.model.valobj.SecuritySettings;
 
 import java.util.List;
 
-/**
- * @author daohaha
- */
+/** 子扫描器发布不可变的内置规则。独立扫描和网关扫描共用命中与取证逻辑。 */
 public interface ISubScanner {
 
-    /**
-     * 扫描给定文本，返回发现的安检结果列表。
-     *
-     * @param text     被扫描的文本
-     * @param jsonPath 当前文本在 JSON 中的路径，如 "$.messages[0].content"
-     * @param phase    "request" 或 "response"
-     * @return 发现列表，无发现时返回空列表
-     */
-    List<SecurityFindingEntity> scan(String text, String jsonPath, String phase);
+    List<ScanRule> rules();
+
+    default List<SecurityFindingEntity> scan(String text, String jsonPath, String phase) {
+        if (text == null || text.isEmpty()) return List.of();
+        var scan = new ScanSession(rules(), phase, SecuritySettings.builder().mode("warn").build());
+        scan.inspect(text, jsonPath, null);
+        return scan.result(null).getFindings();
+    }
 }

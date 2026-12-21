@@ -3,6 +3,7 @@ package daoha.top.infrastructure.adapter.repository;
 import daoha.top.domain.log.model.entity.LogStatsEntity;
 import daoha.top.domain.stats.adapter.repository.IStatsRepository;
 import daoha.top.domain.stats.model.valobj.ModelTestSample;
+import daoha.top.domain.stats.model.valobj.ChannelModelTestSample;
 import java.util.List;
 import daoha.top.infrastructure.dao.ILogDao;
 import org.springframework.stereotype.Repository;
@@ -29,5 +30,10 @@ public class StatsRepository implements IStatsRepository {
     @Override
     public List<ModelTestSample> getLatestModelTests() {
         return logDao.getLatestModelTests();
+    }
+
+    @Override
+    public List<ChannelModelTestSample> getLatestChannelTests() {
+        return logDao.getLatestChannelTests(logDao.hasAttemptTable());
     }
 }

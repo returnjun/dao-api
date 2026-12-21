@@ -9,6 +9,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import daoha.top.cases.gateway.IProxyService;
 import daoha.top.domain.channel.model.entity.ApiKeyEntity;
+import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.parser.Feature;
 
 import java.util.List;
 import java.util.Map;
@@ -20,8 +22,8 @@ import java.util.Map;
  * 转发逻辑统一委托应用层 {@link IProxyService}（用例编排：协议检测、安全扫描、
  * 语义缓存、渠道调度、日志落库均在 case/domain 层完成）。
  * <p>
- * 端点覆盖 OpenAI 全家桶（chat/completions/responses/embeddings/images/audio）
- * 与 Anthropic 的 /v1/messages；/v1/models 为动态聚合的公开端点（无需鉴权）。
+ * 支持 OpenAI JSON 请求与 Anthropic Messages。音频传输暂未实现。
+ * /v1/models 在生产环境按项目密钥过滤。
  * 鉴权由 {@code ApiKeyAuthFilter} 在进入本层之前完成（401/403/429）。
  *
  * @author daohaha
@@ -36,73 +38,52 @@ public class GatewayController {
         this.proxyService = proxyService;
     }
 
-    /**
-     * OpenAI Chat Completions 入口。
-     * <p>
-     * 流式判定规则：优先看 Accept 头是否含 text/event-stream（SDK 常见做法）；
-     * 其次对 body 做字符串包含探测（"stream" 与 "true" 同时出现）。命中即走
-     * SSE 流式转发（由应用层写出响应），否则走同步转发并返回上游响应体。
-     */
-    @PostMapping("/v1/chat/completions")
-    public Object chatCompletions(@RequestBody String body, HttpServletRequest request, HttpServletResponse response) {
-        String accept = request.getHeader("Accept");
-        boolean acceptsEventStream = accept != null && accept.contains(MediaType.TEXT_EVENT_STREAM_VALUE);
-        if (acceptsEventStream || (body != null && body.contains("\"stream\"") && body.contains("true"))) {
+    /** Messages、Chat、Responses 与传统补全共用流式入口。 */
+    @PostMapping({"/v1/chat/completions", "/v1/responses", "/v1/messages", "/v1/completions"})
+    public Object generateText(@RequestBody(required = false) String body, HttpServletRequest request, HttpServletResponse response) {
+        if (requestsStream(body, request.getHeader("Accept"))) {
             proxyService.forwardStream(body, request, response);
             return null;
         }
         return proxyService.forward(body, request, response);
     }
 
-    /** OpenAI 文本补全入口：同步转发（流式由 body 的 stream 字段在应用层处理）。 */
-    @PostMapping("/v1/completions")
-    public Object completions(@RequestBody String body, HttpServletRequest request, HttpServletResponse response) {
+    /** 优先采用请求体顶层的显式选择。仅在省略 stream 时接受客户端主动声明的 SSE。 */
+    static boolean requestsStream(String body, String accept) {
+        try {
+            var json = JSON.parseObject(body, Feature.DisableSpecialKeyDetect);
+            if (json == null) return false;
+            if (json.containsKey("stream")) return Boolean.TRUE.equals(json.get("stream"));
+            if (accept == null) return false;
+            return MediaType.parseMediaTypes(accept).stream().anyMatch(media ->
+                    "text".equalsIgnoreCase(media.getType()) && "event-stream".equalsIgnoreCase(media.getSubtype())
+                            && media.getQualityValue() > 0);
+        } catch (RuntimeException ignored) {
+            // 与其他 JSON 端点共享应用层的请求校验和协议错误格式。
+            return false;
+        }
+    }
+
+    @PostMapping({"/v1/embeddings", "/v1/images/generations", "/v1/moderations"})
+    public Object generateJson(@RequestBody(required = false) String body, HttpServletRequest request, HttpServletResponse response) {
         return proxyService.forward(body, request, response);
     }
 
-    /** OpenAI Responses API 入口（新一代有状态接口）。 */
-    @PostMapping("/v1/responses")
-    public Object responses(@RequestBody String body, HttpServletRequest request, HttpServletResponse response) {
-        return proxyService.forward(body, request, response);
+    /** Multipart 和二进制响应不能交给 JSON 文本链路处理。 */
+    @PostMapping({"/v1/audio/transcriptions", "/v1/audio/speech"})
+    public ResponseEntity<?> unsupportedAudio() {
+        return ResponseEntity.status(501).body(Map.of("error", Map.of("type", "unsupported_endpoint",
+                "message", "Audio transport is not available on this gateway")));
     }
 
-    /** Anthropic Messages API 入口（x-api-key 头在过滤器层已兼容）。 */
-    @PostMapping("/v1/messages")
-    public Object messages(@RequestBody String body, HttpServletRequest request, HttpServletResponse response) {
-        return proxyService.forward(body, request, response);
-    }
-
-    /** OpenAI Embeddings 入口。 */
-    @PostMapping("/v1/embeddings")
-    public Object embeddings(@RequestBody String body, HttpServletRequest request, HttpServletResponse response) {
-        return proxyService.forward(body, request, response);
-    }
-
-    /** OpenAI 图像生成入口。 */
-    @PostMapping("/v1/images/generations")
-    public Object images(@RequestBody String body, HttpServletRequest request, HttpServletResponse response) {
-        return proxyService.forward(body, request, response);
-    }
-
-    /** OpenAI 语音转文本入口（multipart 上游格式原样透传）。 */
-    @PostMapping("/v1/audio/transcriptions")
-    public Object transcriptions(@RequestBody String body, HttpServletRequest request, HttpServletResponse response) {
-        return proxyService.forward(body, request, response);
-    }
-
-    /** OpenAI 语音合成入口。 */
-    @PostMapping("/v1/audio/speech")
-    public Object speech(@RequestBody String body, HttpServletRequest request, HttpServletResponse response) {
-        return proxyService.forward(body, request, response);
-    }
-
-    /** 动态模型列表（公开端点，无需鉴权）。 */
+    /** 生产环境与 /models/accessible 返回同一授权目录。 */
     @GetMapping("/v1/models")
-    public Object models() {
+    public Object models(@RequestAttribute(value = "apiKeyEntity", required = false) ApiKeyEntity apiKey) {
+        if (apiKey != null) return accessibleModels(apiKey);
         try {
             return modelList(proxyService.listModels(null));
         } catch (Exception e) {
-            log.warn("Failed to aggregate models from channels", e);
+            log.warn("Failed to aggregate models from channels ({})", e.getClass().getSimpleName());
             return modelList(List.of());
         }
     }

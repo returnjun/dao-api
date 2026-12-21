@@ -39,7 +39,7 @@ public class LogService implements ILogService {
      * Get a log entry by id
      */
     public RequestLogEntity getLog(String id) {
-        return logRepository.getLogById(id);
+        return logRepository.getLogById(id, true);
     }
 
     /**

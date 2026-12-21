@@ -33,6 +33,7 @@ public class ChannelApiKeyPO {
     private String id;
     private String channelId;
     private String name;
+    @lombok.ToString.Exclude
     private String apiKey;
     private Integer weight;
     private Integer status;

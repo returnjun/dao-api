@@ -50,14 +50,11 @@ public class SemanticCacheServiceCase implements ISemanticCacheService {
         return cacheService.stats();
     }
 
-    /** 实体 → 摘要 Map：命中数/Token/时间字段全量保留，响应体仅取预览。 */
+    /** 实体 → 摘要 Map：命中数/Token/时间字段全量保留，不返回请求或响应正文。 */
     private Map<String, Object> toMap(SemanticCacheEntity entity) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", entity.getId());
         map.put("model", entity.getModel());
-        // 管理台只展示摘要，不返回完整响应体
-        map.put("requestPreview", preview(entity.getRequestBody()));
-        map.put("responsePreview", preview(entity.getResponseBody()));
         map.put("promptTokens", entity.getPromptTokens());
         map.put("completionTokens", entity.getCompletionTokens());
         map.put("totalTokens", entity.getTotalTokens());
@@ -68,9 +65,4 @@ public class SemanticCacheServiceCase implements ISemanticCacheService {
         return map;
     }
 
-    /** 文本预览：超过 200 字符截断加省略号，仅用于管理台展示。 */
-    private String preview(String s) {
-        if (s == null) return null;
-        return s.length() > 200 ? s.substring(0, 200) + "..." : s;
-    }
 }

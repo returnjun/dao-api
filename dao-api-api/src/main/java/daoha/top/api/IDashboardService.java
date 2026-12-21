@@ -21,7 +21,7 @@ public interface IDashboardService {
                              Integer page, Integer size, Integer limit);
 
     /** 查询单条日志 */
-    RequestLogDTO getLog(String id);
+    RequestLogDTO getLog(String id, boolean includeContent);
 
     /** 删除单条日志 */
     boolean deleteLog(String id);

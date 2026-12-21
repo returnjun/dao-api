@@ -18,7 +18,7 @@ public interface IChannelRepository {
     ChannelEntity getChannel(String id);
     /** 仅返回启用状态（status=1）的渠道，是路由计划候选池的来源 */
     List<ChannelEntity> getEnabledChannels();
-    /** 枚举模型时只需渠道 ID、模型名与别名。 */
+    /** 权限目录与缓存准入仅需渠道 ID、状态、模型、别名及配置更新时间。 */
     default List<ChannelEntity> getEnabledModelConfigurations() {
         return getEnabledChannels();
     }
